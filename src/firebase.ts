@@ -5,12 +5,19 @@ import {
   signInWithPopup,
   signInWithEmailAndPassword,
   createUserWithEmailAndPassword,
+  sendEmailVerification,
+  sendPasswordResetEmail,
   signOut,
+  User,
 } from 'firebase/auth';
 import { getFirestore, doc, getDocFromServer } from 'firebase/firestore';
 import firebaseConfig from '../firebase-applet-config.json';
 
-export const ADMIN_EMAIL = 'marcohigelav@gmail.com';
+export const ADMIN_EMAILS = [
+  'marcohigelav@gmail.com',
+  'contato@higlavoficial.com',
+] as const;
+export const ADMIN_EMAIL = ADMIN_EMAILS[0];
 
 const app = initializeApp(firebaseConfig);
 export const db = getFirestore(app, firebaseConfig.firestoreDatabaseId);
@@ -129,10 +136,14 @@ export async function testConnection(): Promise<void> {
   }
 }
 
+export function isListedAdminEmail(email?: string | null): boolean {
+  if (!email) return false;
+  const normalized = email.trim().toLowerCase();
+  return (ADMIN_EMAILS as readonly string[]).includes(normalized);
+}
+
 export function isAdminEmail(email?: string | null, emailVerified?: boolean): boolean {
-  return Boolean(
-    email && emailVerified && email.trim().toLowerCase() === ADMIN_EMAIL
-  );
+  return Boolean(emailVerified && isListedAdminEmail(email));
 }
 
 export async function signInWithGoogle() {
@@ -144,7 +155,21 @@ export async function signInWithEmail(email: string, password: string) {
 }
 
 export async function registerWithEmail(email: string, password: string) {
-  return createUserWithEmailAndPassword(auth, email.trim(), password);
+  const cred = await createUserWithEmailAndPassword(auth, email.trim(), password);
+  try {
+    await sendEmailVerification(cred.user);
+  } catch {
+    // Non-blocking: verification email can be resent later
+  }
+  return cred;
+}
+
+export async function sendVerificationEmail(user: User) {
+  return sendEmailVerification(user);
+}
+
+export async function sendPasswordReset(email: string) {
+  return sendPasswordResetEmail(auth, email.trim());
 }
 
 export async function logoutFirebase() {

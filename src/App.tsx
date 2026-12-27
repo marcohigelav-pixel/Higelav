@@ -35,6 +35,7 @@ import {
   auth,
   formatUserFriendlyError,
   isAdminEmail,
+  isListedAdminEmail,
   logoutFirebase,
 } from './firebase';
 import {
@@ -68,6 +69,7 @@ import { AdminFinanceView } from './components/AdminFinanceView';
 import { AdminSettingsView } from './components/AdminSettingsView';
 import { AuthModal } from './components/AuthModal';
 import { BookingModal } from './components/BookingModal';
+import { OfflineIndicator } from './components/OfflineIndicator';
 
 type AppTab =
   | 'inicio'
@@ -117,6 +119,8 @@ export default function App() {
     email: string;
     displayName: string;
   } | null>(null);
+  const [unverifiedAdminUser, setUnverifiedAdminUser] = useState<User | null>(null);
+  const [authRefreshKey, setAuthRefreshKey] = useState(0);
 
   const [activeTab, setActiveTab] = useState<AppTab>('inicio');
   const [agendaMode, setAgendaMode] = useState<AgendaViewMode>('mes');
@@ -165,6 +169,7 @@ export default function App() {
         setRole('visitor');
         setCurrentClient(null);
         setNeedsClientProfile(null);
+        setUnverifiedAdminUser(null);
         hasAutoNavigatedAdminRef.current = false;
         try {
           if (!publicLoadedRef.current) {
@@ -201,6 +206,7 @@ export default function App() {
       if (isAdminEmail(user.email, user.emailVerified)) {
         setRole('admin');
         setNeedsClientProfile(null);
+        setUnverifiedAdminUser(null);
         setCurrentClient(null);
         try {
           // Run one-time seed/migration check at most once per browser session
@@ -250,7 +256,18 @@ export default function App() {
         return;
       }
 
+      if (isListedAdminEmail(user.email) && !user.emailVerified) {
+        setRole('visitor');
+        setNeedsClientProfile(null);
+        setCurrentClient(null);
+        setUnverifiedAdminUser(user);
+        setAuthOpen(true);
+        if (active) setLoading(false);
+        return;
+      }
+
       // Regular authenticated client
+      setUnverifiedAdminUser(null);
       setRole('client');
       try {
         const [pub, priv] = await Promise.all([
@@ -302,7 +319,7 @@ export default function App() {
       unsubscribe();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [authRefreshKey]);
 
   const openBookingFlow = (serviceId?: string, date?: string) => {
     setEditingAppointment(null);
@@ -514,6 +531,7 @@ export default function App() {
     setRole('visitor');
     setCurrentClient(null);
     setNeedsClientProfile(null);
+    setUnverifiedAdminUser(null);
     setEditingAppointment(null);
     setPreselectedClientId(undefined);
     setState((prev) => ({
@@ -934,6 +952,11 @@ export default function App() {
           }}
           reasonMessage={authReason}
           needsClientProfile={needsClientProfile}
+          unverifiedAdminUser={unverifiedAdminUser}
+          onAdminVerified={() => {
+            setUnverifiedAdminUser(null);
+            setAuthRefreshKey((k) => k + 1);
+          }}
           onCompleteClientProfile={handleCompleteClientProfile}
         />
       )}
@@ -962,6 +985,7 @@ export default function App() {
           onUpdateBooking={handleUpdateBooking}
         />
       )}
+      <OfflineIndicator />
     </div>
   );
 }

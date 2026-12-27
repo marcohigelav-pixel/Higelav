@@ -1,9 +1,13 @@
 import React, { useState } from 'react';
-import { X, ShieldCheck, LogIn, Mail, Lock, Calendar, Phone, AlertCircle, UserCheck, Eye, EyeOff } from 'lucide-react';
+import { User } from 'firebase/auth';
+import { X, ShieldCheck, LogIn, Mail, Lock, Calendar, Phone, AlertCircle, UserCheck, Eye, EyeOff, RefreshCw, CheckCircle2, LogOut } from 'lucide-react';
 import {
-  ADMIN_EMAIL,
   isAdminEmail,
+  isListedAdminEmail,
+  logoutFirebase,
   registerWithEmail,
+  sendPasswordReset,
+  sendVerificationEmail,
   signInWithEmail,
   signInWithGoogle,
 } from '../firebase';
@@ -20,6 +24,8 @@ interface AuthModalProps {
     email: string;
     displayName: string;
   } | null;
+  unverifiedAdminUser?: User | null;
+  onAdminVerified?: () => void;
   onCompleteClientProfile: (client: ClientRecord, uid: string, email: string) => Promise<void>;
   onAuthSuccess?: () => void;
 }
@@ -29,6 +35,8 @@ export function AuthModal({
   onClose,
   reasonMessage,
   needsClientProfile,
+  unverifiedAdminUser,
+  onAdminVerified,
   onCompleteClientProfile,
   onAuthSuccess,
 }: AuthModalProps) {
@@ -38,6 +46,7 @@ export function AuthModal({
   const [showPassword, setShowPassword] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const [info, setInfo] = useState('');
 
   // Complete client registration state (after first Firebase Auth login)
   const [cliName, setCliName] = useState(needsClientProfile?.displayName || '');
@@ -66,11 +75,15 @@ export function AuthModal({
     if (msg.includes('invalid-email')) {
       return 'Informe um e-mail válido.';
     }
+    if (msg.includes('too-many-requests')) {
+      return 'Muitas tentativas seguidas. Aguarde alguns instantes e tente novamente.';
+    }
     return 'Não foi possível concluir o acesso. Tente novamente.';
   };
 
   const handleGoogle = async () => {
     setError('');
+    setInfo('');
     setBusy(true);
     try {
       const cred = await signInWithGoogle();
@@ -89,6 +102,7 @@ export function AuthModal({
   const handleEmailAuth = async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
+    setInfo('');
     setBusy(true);
     try {
       if (emailAction === 'login') {
@@ -96,11 +110,68 @@ export function AuthModal({
         if (isAdminEmail(cred.user.email, cred.user.emailVerified)) {
           onAuthSuccess?.();
           onClose();
+        } else if (isListedAdminEmail(cred.user.email) && !cred.user.emailVerified) {
+          setInfo('Falta apenas confirmar o e-mail administrativo para liberar o painel.');
         }
       } else {
         await registerWithEmail(email, password);
       }
       onAuthSuccess?.();
+    } catch (err) {
+      setError(translateAuthError(err));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleResetPassword = async () => {
+    setError('');
+    setInfo('');
+    const clean = email.trim();
+    if (!clean || !clean.includes('@')) {
+      setError('Digite seu e-mail no campo acima para receber o link de nova senha.');
+      return;
+    }
+    setBusy(true);
+    try {
+      await sendPasswordReset(clean);
+      setInfo(`Enviamos um link para redefinir a senha para ${clean}. Confira também a caixa de spam.`);
+    } catch (err) {
+      setError(translateAuthError(err));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleResendAdminVerification = async () => {
+    if (!unverifiedAdminUser) return;
+    setError('');
+    setInfo('');
+    setBusy(true);
+    try {
+      await sendVerificationEmail(unverifiedAdminUser);
+      setInfo(`Link de confirmação enviado para ${unverifiedAdminUser.email}. Abra seu e-mail, clique no link e toque em "Já confirmei".`);
+    } catch (err) {
+      setError(translateAuthError(err));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleCheckAdminVerified = async () => {
+    if (!unverifiedAdminUser) return;
+    setError('');
+    setInfo('');
+    setBusy(true);
+    try {
+      await unverifiedAdminUser.reload();
+      await unverifiedAdminUser.getIdToken(true);
+      if (isAdminEmail(unverifiedAdminUser.email, unverifiedAdminUser.emailVerified)) {
+        onAdminVerified?.();
+        onClose();
+      } else {
+        setError('Ainda não identificamos a confirmação. Clique no link enviado ao seu e-mail e tente novamente.');
+      }
     } catch (err) {
       setError(translateAuthError(err));
     } finally {
@@ -170,19 +241,23 @@ export function AuthModal({
         <div className="flex items-start justify-between gap-4">
           <div>
             <h2 className="text-2xl font-extrabold title-cyan">
-              {needsClientProfile
+              {unverifiedAdminUser
+                ? 'Confirme seu e-mail'
+                : needsClientProfile
                 ? 'Complete seu Cadastro'
                 : emailAction === 'login'
                 ? 'Entrar na sua conta'
                 : 'Criar sua conta'}
             </h2>
             <p className="text-xs sm:text-sm text-subtle mt-1">
-              {needsClientProfile
+              {unverifiedAdminUser
+                ? `Para liberar o painel administrativo em ${unverifiedAdminUser.email}, confirme este e-mail uma única vez.`
+                : needsClientProfile
                 ? 'Preencha seus dados uma única vez para agendar seus serviços.'
                 : reasonMessage || 'Acesse a Higelav para agendar ou acompanhar seus serviços.'}
             </p>
           </div>
-          {!needsClientProfile && (
+          {!needsClientProfile && !unverifiedAdminUser && (
             <button
               type="button"
               onClick={onClose}
@@ -201,7 +276,47 @@ export function AuthModal({
           </div>
         )}
 
-        {needsClientProfile ? (
+        {info && (
+          <div className="flex items-start gap-2 p-3 rounded-2xl bg-emerald-500/15 border border-emerald-500/30 text-xs sm:text-sm text-emerald-300">
+            <CheckCircle2 className="w-4 h-4 shrink-0 mt-0.5" />
+            <span>{info}</span>
+          </div>
+        )}
+
+        {unverifiedAdminUser ? (
+          <div className="space-y-3">
+            <button
+              type="button"
+              disabled={busy}
+              onClick={handleResendAdminVerification}
+              className="w-full min-h-[48px] rounded-2xl bg-[#02AAFE] hover:bg-[#0296e0] text-white font-bold text-sm flex items-center justify-center gap-2 disabled:opacity-60"
+            >
+              <Mail className="w-4 h-4" />
+              {busy ? 'Enviando...' : 'Enviar link de verificação'}
+            </button>
+            <button
+              type="button"
+              disabled={busy}
+              onClick={handleCheckAdminVerified}
+              className="w-full min-h-[48px] rounded-2xl bg-[#22C55E] hover:bg-[#16A34A] text-white font-bold text-sm flex items-center justify-center gap-2 disabled:opacity-60"
+            >
+              <RefreshCw className="w-4 h-4" />
+              Já confirmei — entrar agora
+            </button>
+            <button
+              type="button"
+              disabled={busy}
+              onClick={async () => {
+                await logoutFirebase();
+                onClose();
+              }}
+              className="w-full min-h-[44px] rounded-2xl app-surface text-body font-bold text-sm flex items-center justify-center gap-2 hover:opacity-80"
+            >
+              <LogOut className="w-4 h-4" />
+              Sair
+            </button>
+          </div>
+        ) : needsClientProfile ? (
           <form onSubmit={handleCompleteProfile} className="space-y-3.5">
             <div>
               <label className="block text-xs font-bold subtitle-green mb-1">Nome completo</label>
@@ -314,6 +429,19 @@ export function AuthModal({
                 </div>
               </div>
 
+              {emailAction === 'login' && (
+                <div className="flex justify-end -mt-1">
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={handleResetPassword}
+                    className="text-xs font-bold title-cyan hover:underline disabled:opacity-60"
+                  >
+                    Esqueci minha senha
+                  </button>
+                </div>
+              )}
+
               <button
                 type="submit"
                 disabled={busy}
@@ -392,7 +520,7 @@ export function AuthModal({
             <div className="pt-3 border-t app-border text-[11px] text-quiet flex items-start gap-2 leading-relaxed">
               <ShieldCheck className="w-4 h-4 subtitle-green shrink-0 mt-0.5" />
               <span>
-                Seus dados são privados. Contas de cliente veem apenas os próprios agendamentos; o painel administrativo é liberado exclusivamente para <strong className="text-subtle">{ADMIN_EMAIL}</strong>.
+                Seus dados são privados. Contas de cliente veem apenas os próprios agendamentos; o painel administrativo é liberado exclusivamente para as contas autorizadas da <strong className="text-subtle">Hig&amp;lav</strong>.
               </span>
             </div>
           </div>

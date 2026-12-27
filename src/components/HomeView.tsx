@@ -34,6 +34,7 @@ import {
   toISODate,
 } from '../utils/format';
 import { AvatarImg } from './AvatarImg';
+import { PWAInstallButton } from './PWAInstallButton';
 
 interface HomeViewProps {
   profile: CompanyProfile;
@@ -149,6 +150,7 @@ export function HomeView({
                 <MessageCircle className="w-4 h-4" />
                 Falar no WhatsApp
               </a>
+              <PWAInstallButton />
             </div>
           </div>
         </div>

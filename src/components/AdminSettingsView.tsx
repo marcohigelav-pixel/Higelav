@@ -86,7 +86,7 @@ export function AdminSettingsView({
   const [newPmMaxInst, setNewPmMaxInst] = useState('6');
 
   const [admName, setAdmName] = useState(admin?.fullName || '');
-  const [admEmail] = useState(admin?.email || 'marcohigelav@gmail.com');
+  const [admEmail, setAdmEmail] = useState(admin?.email || 'marcohigelav@gmail.com');
   const [admPhone, setAdmPhone] = useState(admin?.phone || '');
   const [admInsta, setAdmInsta] = useState(admin?.instagram || '');
 
@@ -101,6 +101,7 @@ export function AdminSettingsView({
   useEffect(() => {
     if (!admin) return;
     setAdmName(admin.fullName || '');
+    setAdmEmail(admin.email || 'marcohigelav@gmail.com');
     setAdmPhone(admin.phone || '');
     setAdmInsta(admin.instagram || '');
   }, [admin]);

@@ -30,7 +30,10 @@ service cloud.firestore {
     function isAdmin() {
       return isVerified()
         && request.auth.token.email is string
-        && request.auth.token.email.lower() == 'marcohigelav@gmail.com';
+        && request.auth.token.email.lower() in [
+          'marcohigelav@gmail.com',
+          'contato@higlavoficial.com'
+        ];
     }
 
     function isValidDateStr(s) {
@@ -245,7 +248,7 @@ service cloud.firestore {
     match /phoneIndex/{phoneDigits} {
       allow get: if isSignedIn() && isValidId(phoneDigits) && (isAdmin() || resource.data.ownerUid == request.auth.uid);
       allow list: if isAdmin();
-      allow create: if isVerified() && isValidId(phoneDigits) && isValidPhoneIndex(incoming())
+      allow create: if isSignedIn() && isValidId(phoneDigits) && isValidPhoneIndex(incoming())
         && incoming().createdAt == request.time
         && (incoming().ownerUid == request.auth.uid || isAdmin());
       allow update: if false;
@@ -256,13 +259,13 @@ service cloud.firestore {
     match /clients/{clientId} {
       allow get: if isSignedIn() && isValidId(clientId) && (isAdmin() || resource.data.uid == request.auth.uid);
       allow list: if isAdmin() || (isSignedIn() && resource.data.uid == request.auth.uid);
-      allow create: if isVerified() && isValidId(clientId) && isValidClient(incoming())
+      allow create: if isSignedIn() && isValidId(clientId) && isValidClient(incoming())
         && incoming().createdAt == request.time
         && (
           isAdmin() ||
           (incoming().uid == request.auth.uid && clientId == request.auth.uid)
         );
-      allow update: if isVerified() && isValidId(clientId) && isValidClient(incoming())
+      allow update: if isSignedIn() && isValidId(clientId) && isValidClient(incoming())
         && incoming().uid == existing().uid
         && incoming().createdAt == existing().createdAt
         && (!('updatedAt' in incoming()) || incoming().updatedAt == request.time)
@@ -280,10 +283,10 @@ service cloud.firestore {
     match /publicSlots/{slotId} {
       allow get: if isValidId(slotId);
       allow list: if true;
-      allow create: if isVerified() && isValidId(slotId) && isValidPublicSlot(incoming(), slotId)
+      allow create: if isSignedIn() && isValidId(slotId) && isValidPublicSlot(incoming(), slotId)
         && (isAdmin() || (incoming().ownerUid == request.auth.uid && incoming().status == 'agendado'))
         && existsAfter(/databases/$(database)/documents/appointments/$(slotId));
-      allow update: if isVerified() && isValidId(slotId) && isValidPublicSlot(incoming(), slotId)
+      allow update: if isSignedIn() && isValidId(slotId) && isValidPublicSlot(incoming(), slotId)
         && incoming().ownerUid == existing().ownerUid
         && incoming().appointmentId == existing().appointmentId
         && (
@@ -301,7 +304,7 @@ service cloud.firestore {
     match /appointments/{appointmentId} {
       allow get: if isSignedIn() && isValidId(appointmentId) && (isAdmin() || resource.data.clientUid == request.auth.uid);
       allow list: if isAdmin() || (isSignedIn() && resource.data.clientUid == request.auth.uid);
-      allow create: if isVerified() && isValidId(appointmentId) && isValidAppointment(incoming())
+      allow create: if isSignedIn() && isValidId(appointmentId) && isValidAppointment(incoming())
         && incoming().createdAt == request.time
         && existsAfter(/databases/$(database)/documents/publicSlots/$(appointmentId))
         && (
@@ -313,7 +316,7 @@ service cloud.firestore {
             incoming().createdByRole == 'client'
           )
         );
-      allow update: if isVerified() && isValidId(appointmentId) && isValidAppointment(incoming())
+      allow update: if isSignedIn() && isValidId(appointmentId) && isValidAppointment(incoming())
         && incoming().clientUid == existing().clientUid
         && incoming().createdAt == existing().createdAt
         && (!('updatedAt' in incoming()) || incoming().updatedAt == request.time)
@@ -330,7 +333,7 @@ service cloud.firestore {
       allow delete: if isAdmin() && isValidId(appointmentId);
     }
 
-    // Sole admin profile doc
+    // Admin profile docs (one per authorized admin UID)
     match /admins/{adminUid} {
       allow get: if isAdmin() && isValidId(adminUid);
       allow list: if isAdmin();

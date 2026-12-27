@@ -1,6 +1,6 @@
 {
   "hosting": {
-    "site": "higelav",
+    "site": "higlav",
     "public": "dist",
     "ignore": [
       "firebase.json",
