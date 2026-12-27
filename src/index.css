@@ -1,0 +1,134 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+@layer base {
+  :root {
+    --font-display: 'Plus Jakarta Sans', 'Nunito', system-ui, -apple-system, sans-serif;
+    --font-body: 'Nunito', 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+
+    /* Padrão 2: Fundo branco, títulos #02AAFE, subtítulos verde claro (legível), textos preto */
+    color-scheme: light;
+    --bg-canvas: #ffffff;
+    --bg-surface: #f4f7f9;
+    --bg-surface-hover: #ebf1f5;
+    --border-subtle: rgba(15, 23, 42, 0.09);
+    --text-primary: #0a0c10;
+    --text-secondary: #475569;
+    --text-muted: #64748b;
+    --accent-title: #02aafe;
+    --accent-subtitle: #16a34a;
+    --accent-subtitle-soft: #22c55e;
+  }
+
+  .dark {
+    /* Padrão 1: Fundo preto, títulos #02AAFE, subtítulos verde claro, textos branco */
+    color-scheme: dark;
+    --bg-canvas: #000000;
+    --bg-surface: #111418;
+    --bg-surface-hover: #191e24;
+    --border-subtle: rgba(255, 255, 255, 0.1);
+    --text-primary: #ffffff;
+    --text-secondary: #cbd5e1;
+    --text-muted: #94a3b8;
+    --accent-title: #02aafe;
+    --accent-subtitle: #7ce89e;
+    --accent-subtitle-soft: #86efac;
+  }
+
+  .dark input[type="date"]::-webkit-calendar-picker-indicator,
+  .dark input[type="time"]::-webkit-calendar-picker-indicator {
+    filter: brightness(0) invert(1);
+    opacity: 0.92;
+    cursor: pointer;
+  }
+
+  select option {
+    background-color: var(--bg-surface);
+    color: var(--text-primary);
+  }
+
+  html {
+    font-family: var(--font-body);
+    background-color: var(--bg-canvas);
+    color: var(--text-primary);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    text-rendering: optimizeLegibility;
+  }
+
+  body {
+    margin: 0;
+    background-color: var(--bg-canvas);
+    color: var(--text-primary);
+    transition: background-color 200ms cubic-bezier(0.16, 1, 0.3, 1),
+      color 200ms cubic-bezier(0.16, 1, 0.3, 1);
+  }
+
+  h1, h2, h3, h4, .font-display {
+    font-family: var(--font-display);
+    text-wrap: balance;
+  }
+
+  button, a, input, select, textarea {
+    font-family: inherit;
+  }
+}
+
+.app-canvas {
+  background-color: var(--bg-canvas);
+  color: var(--text-primary);
+}
+
+.app-surface {
+  background-color: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+}
+
+.app-surface-flat {
+  background-color: var(--bg-surface);
+}
+
+.app-border {
+  border-color: var(--border-subtle);
+}
+
+.title-cyan {
+  color: var(--accent-title);
+}
+
+.subtitle-green {
+  color: var(--accent-subtitle);
+}
+
+.text-body {
+  color: var(--text-primary);
+}
+
+.text-subtle {
+  color: var(--text-secondary);
+}
+
+.text-quiet {
+  color: var(--text-muted);
+}
+
+.pb-safe {
+  padding-bottom: max(0.5rem, env(safe-area-inset-bottom));
+}
+
+.tabular {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Smooth custom scrollbar */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: rgba(148, 163, 184, 0.35);
+  border-radius: 9999px;
+}

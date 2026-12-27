@@ -1,0 +1,6 @@
+{
+  "name": "Agenda Fácil Studio",
+  "description": "Facilitador de orçamento, agendamento inteligente sem conflitos de horário, gestão de clientes e controle financeiro com relatórios em PDF.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
