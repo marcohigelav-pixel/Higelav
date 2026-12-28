@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { X, Check, Clock, Calendar, CreditCard, Wallet, UserPlus, AlertCircle, Navigation, ExternalLink, MessageCircle, AlertTriangle, Loader2, MapPin, Plus, Trash2 } from 'lucide-react';
+import { X, Check, Clock, Calendar, CreditCard, Wallet, UserPlus, AlertCircle, Navigation, ExternalLink, MessageCircle, AlertTriangle, Loader2, MapPin, Plus, Trash2, QrCode } from 'lucide-react';
 import { formatUserFriendlyError } from '../firebase';
 import {
   AppointmentRecord,
@@ -29,6 +29,7 @@ import {
   timeToMinutes,
 } from '../utils/format';
 import { AddressAutocompleteInput } from './AddressAutocompleteInput';
+import { calculateDepositAmount } from '../utils/pix';
 
 interface BookingModalProps {
   isOpen: boolean;
@@ -220,6 +221,13 @@ export function BookingModal({
     paymentCategory === 'parcelado' && effectiveInstallments > 0
       ? finalTotal / effectiveInstallments
       : finalTotal;
+
+  const depositPercent = Math.max(0, Math.min(100, Number(companyProfile.depositPercent ?? 10)));
+  const depositActive =
+    role !== 'admin' &&
+    !isEditing &&
+    Boolean(companyProfile.depositEnabled && depositPercent > 0 && companyProfile.pixKey?.trim());
+  const depositAmount = depositActive ? calculateDepositAmount(finalTotal, depositPercent) : 0;
 
   const workingDay = useMemo(() => isWorkingDay(date, schedule), [date, schedule]);
 
@@ -527,7 +535,16 @@ export function BookingModal({
       installmentValue: Number(installmentValue.toFixed(2)),
       totalAmount: Number(finalTotal.toFixed(2)),
       paymentStatus: 'pendente',
-      status: 'agendado',
+      ...(depositActive && depositAmount > 0
+        ? {
+            depositPercent,
+            depositAmount,
+            depositPaid: false,
+            status: 'aguardando_sinal' as const,
+          }
+        : {
+            status: 'agendado' as const,
+          }),
       notes: notes.trim() || undefined,
       serviceAddress: resolvedAddress,
       placeId: resolvedPlaceId,
@@ -1100,6 +1117,24 @@ export function BookingModal({
               </div>
             )}
 
+            {depositActive && finalTotal > 0 && (
+              <div className="p-4 rounded-2xl bg-amber-500/10 border border-amber-500/35 flex items-start gap-3">
+                <QrCode className="w-5 h-5 text-amber-400 shrink-0 mt-0.5" />
+                <div className="space-y-1 text-xs">
+                  <div className="font-bold text-amber-300">
+                    Sinal antecipado via Pix ({depositPercent}%):{' '}
+                    <span className="tabular">{formatCurrency(depositAmount)}</span>
+                  </div>
+                  <p className="text-subtle leading-relaxed">
+                    Ao confirmar, abriremos o QR Code e o Pix Copia e Cola para você pagar o sinal e enviar o comprovante no WhatsApp. Restante no atendimento:{' '}
+                    <strong className="text-body tabular">
+                      {formatCurrency(Math.max(0, finalTotal - depositAmount))}
+                    </strong>.
+                  </p>
+                </div>
+              </div>
+            )}
+
             <div>
               <label className="block text-xs font-semibold text-subtle mb-1">
                 Observação (opcional)
@@ -1148,6 +1183,11 @@ export function BookingModal({
                   </span>
                 )}
               </div>
+              {depositActive && finalTotal > 0 && (
+                <div className="text-[11px] font-bold text-amber-400 tabular">
+                  Sinal agora ({depositPercent}%): {formatCurrency(depositAmount)}
+                </div>
+              )}
             </div>
             <button
               type="submit"
@@ -1155,7 +1195,13 @@ export function BookingModal({
               className="min-h-[48px] px-6 rounded-2xl bg-[#02AAFE] hover:bg-[#0296e0] text-white font-bold text-sm whitespace-nowrap transition-colors shrink-0 flex items-center gap-2 disabled:opacity-60"
             >
               {saving && <Loader2 className="w-4 h-4 animate-spin" />}
-              {saving ? 'Salvando...' : isEditing ? 'Salvar Alterações' : 'Confirmar'}
+              {saving
+                ? 'Salvando...'
+                : isEditing
+                ? 'Salvar Alterações'
+                : depositActive
+                ? 'Confirmar e Pagar Sinal'
+                : 'Confirmar'}
             </button>
           </div>
         </div>

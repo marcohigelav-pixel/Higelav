@@ -50,7 +50,9 @@ service cloud.firestore {
         && data.keys().hasOnly([
           'companyName', 'ownerName', 'tagline', 'story',
           'logoUrl', 'ownerPhotoUrl', 'bannerUrl',
-          'whatsapp', 'instagram', 'address', 'placeId', 'theme', 'updatedAt'
+          'whatsapp', 'instagram', 'address', 'placeId',
+          'depositEnabled', 'depositPercent', 'pixKey', 'pixKeyType', 'pixRecipientName', 'pixCity',
+          'theme', 'updatedAt'
         ])
         && data.companyName is string && data.companyName.size() >= 1 && data.companyName.size() <= 100
         && data.ownerName is string && data.ownerName.size() >= 1 && data.ownerName.size() <= 100
@@ -63,6 +65,12 @@ service cloud.firestore {
         && (!('instagram' in data) || (data.instagram is string && data.instagram.size() <= 80))
         && (!('address' in data) || (data.address is string && data.address.size() <= 240))
         && (!('placeId' in data) || (data.placeId is string && data.placeId.size() <= 256))
+        && (!('depositEnabled' in data) || data.depositEnabled is bool)
+        && (!('depositPercent' in data) || (data.depositPercent is number && data.depositPercent >= 0 && data.depositPercent <= 100))
+        && (!('pixKey' in data) || (data.pixKey is string && data.pixKey.size() <= 120))
+        && (!('pixKeyType' in data) || data.pixKeyType in ['telefone', 'cpf', 'cnpj', 'email', 'aleatoria'])
+        && (!('pixRecipientName' in data) || (data.pixRecipientName is string && data.pixRecipientName.size() <= 60))
+        && (!('pixCity' in data) || (data.pixCity is string && data.pixCity.size() <= 60))
         && data.theme in ['dark', 'light']
         && (!('updatedAt' in data) || data.updatedAt == request.time);
     }
@@ -145,7 +153,7 @@ service cloud.firestore {
         && isValidTimeStr(data.startTime)
         && isValidTimeStr(data.endTime)
         && data.totalDurationMinutes is number && data.totalDurationMinutes >= 10 && data.totalDurationMinutes <= 1440
-        && data.status in ['agendado', 'concluido', 'cancelado'];
+        && data.status in ['aguardando_sinal', 'agendado', 'concluido', 'cancelado'];
     }
 
     function isValidAppointment(data) {
@@ -161,7 +169,9 @@ service cloud.firestore {
           'date', 'startTime', 'endTime', 'totalDurationMinutes',
           'services', 'paymentCategory', 'paymentMethodId', 'paymentMethodName',
           'installments', 'installmentValue', 'totalAmount',
-          'paymentStatus', 'paidAt', 'status', 'notes',
+          'paymentStatus', 'paidAt',
+          'depositPercent', 'depositAmount', 'depositPaid', 'depositPaidAt',
+          'status', 'notes',
           'serviceAddress', 'placeId', 'travelMinutesBefore', 'travelDistanceKm',
           'createdByRole', 'createdAt', 'updatedAt'
         ])
@@ -183,7 +193,11 @@ service cloud.firestore {
         && data.totalAmount is number && data.totalAmount > 0 && data.totalAmount <= 200000
         && data.paymentStatus in ['pendente', 'pago']
         && (!('paidAt' in data) || (data.paidAt is string && data.paidAt.size() <= 40))
-        && data.status in ['agendado', 'concluido', 'cancelado']
+        && (!('depositPercent' in data) || (data.depositPercent is number && data.depositPercent >= 0 && data.depositPercent <= 100))
+        && (!('depositAmount' in data) || (data.depositAmount is number && data.depositAmount >= 0 && data.depositAmount <= 200000))
+        && (!('depositPaid' in data) || data.depositPaid is bool)
+        && (!('depositPaidAt' in data) || (data.depositPaidAt is string && data.depositPaidAt.size() <= 40))
+        && data.status in ['aguardando_sinal', 'agendado', 'concluido', 'cancelado']
         && (!('notes' in data) || (data.notes is string && data.notes.size() <= 400))
         && (!('serviceAddress' in data) || (data.serviceAddress is string && data.serviceAddress.size() <= 240))
         && (!('placeId' in data) || (data.placeId is string && data.placeId.size() <= 256))
@@ -285,7 +299,7 @@ service cloud.firestore {
       allow get: if isValidId(slotId);
       allow list: if true;
       allow create: if isSignedIn() && isValidId(slotId) && isValidPublicSlot(incoming(), slotId)
-        && (isAdmin() || (incoming().ownerUid == request.auth.uid && incoming().status == 'agendado'))
+        && (isAdmin() || (incoming().ownerUid == request.auth.uid && incoming().status in ['aguardando_sinal', 'agendado']))
         && existsAfter(/databases/$(database)/documents/appointments/$(slotId));
       allow update: if isSignedIn() && isValidId(slotId) && isValidPublicSlot(incoming(), slotId)
         && incoming().ownerUid == existing().ownerUid
@@ -301,7 +315,7 @@ service cloud.firestore {
       allow delete: if isAdmin() && isValidId(slotId);
     }
 
-    // Private appointments & financial records (ONLY Admin can set paymentStatus to 'pago')
+    // Private appointments & financial records (ONLY Admin can set paymentStatus to 'pago' or depositPaid to true)
     match /appointments/{appointmentId} {
       allow get: if isSignedIn() && isValidId(appointmentId) && (isAdmin() || resource.data.clientUid == request.auth.uid);
       allow list: if isAdmin() || (isSignedIn() && resource.data.clientUid == request.auth.uid);
@@ -313,7 +327,8 @@ service cloud.firestore {
           (
             incoming().clientUid == request.auth.uid &&
             incoming().paymentStatus == 'pendente' &&
-            incoming().status == 'agendado' &&
+            (!('depositPaid' in incoming()) || incoming().depositPaid == false) &&
+            incoming().status in ['aguardando_sinal', 'agendado'] &&
             incoming().createdByRole == 'client'
           )
         );
@@ -325,7 +340,7 @@ service cloud.firestore {
           isAdmin() ||
           (
             existing().clientUid == request.auth.uid &&
-            existing().status == 'agendado' &&
+            existing().status in ['aguardando_sinal', 'agendado'] &&
             incoming().status == 'cancelado' &&
             incoming().paymentStatus == existing().paymentStatus &&
             incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])

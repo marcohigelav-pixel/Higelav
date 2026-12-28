@@ -6,7 +6,9 @@ export type PaymentCategory = 'avista' | 'parcelado';
 
 export type PaymentStatus = 'pendente' | 'pago';
 
-export type AppointmentStatus = 'agendado' | 'concluido' | 'cancelado';
+export type AppointmentStatus = 'aguardando_sinal' | 'agendado' | 'concluido' | 'cancelado';
+
+export type PixKeyType = 'telefone' | 'cpf' | 'cnpj' | 'email' | 'aleatoria';
 
 export type AgendaViewMode = 'hoje' | 'semana' | 'mes' | 'ano';
 
@@ -36,6 +38,12 @@ export interface CompanyProfile {
   instagram: string;
   address: string;
   placeId?: string;
+  depositEnabled?: boolean;
+  depositPercent?: number;
+  pixKey?: string;
+  pixKeyType?: PixKeyType;
+  pixRecipientName?: string;
+  pixCity?: string;
 }
 
 export interface BulletinPost {
@@ -117,6 +125,10 @@ export interface AppointmentRecord {
   totalAmount: number;
   paymentStatus: PaymentStatus;
   paidAt?: string;
+  depositPercent?: number;
+  depositAmount?: number;
+  depositPaid?: boolean;
+  depositPaidAt?: string;
   status: AppointmentStatus;
   notes?: string;
   serviceAddress?: string;

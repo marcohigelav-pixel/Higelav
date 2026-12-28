@@ -40,6 +40,7 @@ import {
   logoutFirebase,
 } from './firebase';
 import {
+  confirmAppointmentDepositAtomic,
   createAppointmentAtomic,
   createClientWithPhoneGuard,
   deleteAppointmentAtomic,
@@ -71,6 +72,7 @@ import { AdminFinanceView } from './components/AdminFinanceView';
 import { AdminSettingsView } from './components/AdminSettingsView';
 import { AuthModal, SignupProfileDraft } from './components/AuthModal';
 import { BookingModal } from './components/BookingModal';
+import { PixDepositModal } from './components/PixDepositModal';
 import { OfflineIndicator } from './components/OfflineIndicator';
 
 type AppTab =
@@ -99,6 +101,10 @@ function stripAppointmentPii(appointments: AppointmentRecord[]): AppointmentReco
       totalAmount: 0,
       paymentStatus: 'pendente' as const,
       paidAt: undefined,
+      depositPercent: undefined,
+      depositAmount: undefined,
+      depositPaid: undefined,
+      depositPaidAt: undefined,
       serviceAddress: undefined,
       placeId: undefined,
       notes: undefined,
@@ -131,6 +137,7 @@ export default function App() {
   const [authOpen, setAuthOpen] = useState(false);
   const [authReason, setAuthReason] = useState<string | undefined>(undefined);
   const [bookingOpen, setBookingOpen] = useState(false);
+  const [pixModalAppointment, setPixModalAppointment] = useState<AppointmentRecord | null>(null);
   const [editingAppointment, setEditingAppointment] = useState<AppointmentRecord | null>(null);
   const [preselectedServiceId, setPreselectedServiceId] = useState<string | undefined>(undefined);
   const [preselectedDate, setPreselectedDate] = useState<string | undefined>(undefined);
@@ -438,9 +445,14 @@ export default function App() {
       clients: newClient ? [...prev.clients, newClient] : prev.clients,
       appointments: [...prev.appointments, appointment],
     }));
-    notify(`Agendamento salvo na nuvem para ${appointment.startTime}.`);
+    notify(
+      appointment.status === 'aguardando_sinal'
+        ? `Pré-reserva feita para ${appointment.startTime}. Pague o sinal via Pix para confirmar.`
+        : `Agendamento salvo na nuvem para ${appointment.startTime}.`
+    );
     if (role === 'client') {
       setActiveTab('historico');
+      setPixModalAppointment(appointment);
     } else {
       setAgendaDate(appointment.date);
       setAgendaMode('hoje');
@@ -500,6 +512,30 @@ export default function App() {
       notify(nextStatus === 'pago' ? 'Marcado como Pago!' : 'Voltou para Pendente.');
     } catch (err) {
       notify(formatUserFriendlyError(err, 'Erro ao atualizar pagamento.'), 'err');
+    }
+  };
+
+  const handleConfirmDeposit = async (appointmentId: string) => {
+    if (role !== 'admin') return;
+    const paidAtIso = new Date().toISOString();
+    try {
+      await confirmAppointmentDepositAtomic(appointmentId, paidAtIso);
+      setState((prev) => ({
+        ...prev,
+        appointments: prev.appointments.map((apt) =>
+          apt.id === appointmentId
+            ? {
+                ...apt,
+                status: 'agendado',
+                depositPaid: true,
+                depositPaidAt: paidAtIso,
+              }
+            : apt
+        ),
+      }));
+      notify('Sinal confirmado! Agendamento liberado como confirmado.');
+    } catch (err) {
+      notify(formatUserFriendlyError(err, 'Erro ao confirmar sinal.'), 'err');
     }
   };
 
@@ -607,6 +643,7 @@ export default function App() {
     setNeedsClientProfile(null);
     setUnverifiedAdminUser(null);
     setEditingAppointment(null);
+    setPixModalAppointment(null);
     setPreselectedClientId(undefined);
     setState((prev) => ({
       ...prev,
@@ -789,6 +826,7 @@ export default function App() {
                 ownerName={state.profile.ownerName}
                 onRequestBook={openBookingFlow}
                 onTogglePaid={handleTogglePaid}
+                onConfirmDeposit={role === 'admin' ? handleConfirmDeposit : undefined}
                 onUpdateStatus={handleUpdateAppointmentStatus}
                 onEditAppointment={role === 'admin' ? handleEditAppointment : undefined}
                 onDeleteAppointment={role === 'admin' ? handleDeleteAppointment : undefined}
@@ -801,6 +839,7 @@ export default function App() {
                 appointments={visibleClientAppointments}
                 profile={state.profile}
                 onRequestBook={() => openBookingFlow()}
+                onOpenPixDeposit={(apt) => setPixModalAppointment(apt)}
               />
             )}
 
@@ -1078,6 +1117,15 @@ export default function App() {
           onConfirmBooking={handleConfirmBooking}
           onUpdateBooking={handleUpdateBooking}
           onSaveClientAddresses={handleSaveClientAddresses}
+        />
+      )}
+
+      {pixModalAppointment && (
+        <PixDepositModal
+          isOpen={Boolean(pixModalAppointment)}
+          appointment={pixModalAppointment}
+          profile={state.profile}
+          onClose={() => setPixModalAppointment(null)}
         />
       )}
       <OfflineIndicator />

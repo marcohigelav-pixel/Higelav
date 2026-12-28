@@ -351,6 +351,8 @@ export function AdminClientsView({
                                     ? 'Cancelado'
                                     : apt.paymentStatus === 'pago'
                                     ? 'Pago'
+                                    : apt.status === 'aguardando_sinal'
+                                    ? 'Aguardando sinal'
                                     : 'A receber'}
                                 </div>
                               </div>

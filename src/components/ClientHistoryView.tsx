@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import { CalendarDays, ExternalLink, MessageCircle, Plus } from 'lucide-react';
+import { CalendarDays, ExternalLink, MessageCircle, Plus, QrCode } from 'lucide-react';
 import { AppointmentRecord, ClientRecord, CompanyProfile } from '../types';
 import {
   buildGoogleMapsDirectionsUrl,
@@ -14,6 +14,7 @@ interface ClientHistoryViewProps {
   appointments: AppointmentRecord[];
   profile: CompanyProfile;
   onRequestBook: () => void;
+  onOpenPixDeposit?: (appointment: AppointmentRecord) => void;
 }
 
 export function ClientHistoryView({
@@ -21,6 +22,7 @@ export function ClientHistoryView({
   appointments,
   profile,
   onRequestBook,
+  onOpenPixDeposit,
 }: ClientHistoryViewProps) {
   const myAppointments = useMemo(
     () =>
@@ -111,6 +113,8 @@ export function ClientHistoryView({
                           ? 'bg-red-500/10 border-red-500/30 text-red-400'
                           : apt.status === 'concluido'
                           ? 'bg-[#22C55E]/15 border-[#22C55E]/35 subtitle-green'
+                          : apt.status === 'aguardando_sinal'
+                          ? 'bg-amber-500/15 border-amber-500/35 text-amber-400'
                           : 'bg-[#02AAFE]/15 border-[#02AAFE]/35 title-cyan'
                       }`}
                     >
@@ -118,6 +122,8 @@ export function ClientHistoryView({
                         ? 'Cancelado'
                         : apt.status === 'concluido'
                         ? 'Serviço concluído'
+                        : apt.status === 'aguardando_sinal'
+                        ? 'Aguardando sinal'
                         : 'Agendado'}
                     </span>
                     <span className="text-quiet">
@@ -136,6 +142,18 @@ export function ClientHistoryView({
                         · {apt.paymentStatus === 'pago' ? 'Pago' : 'A pagar'}
                       </span>
                     )}
+                    {apt.depositAmount && apt.depositAmount > 0 ? (
+                      <span
+                        className={
+                          apt.depositPaid
+                            ? 'subtitle-green font-semibold tabular'
+                            : 'text-amber-400 font-semibold tabular'
+                        }
+                      >
+                        · Sinal ({apt.depositPercent || 0}%): {formatCurrency(apt.depositAmount)}
+                        {apt.depositPaid ? ' (pago)' : ''}
+                      </span>
+                    ) : null}
                   </div>
                 </div>
                 <div className="text-lg font-extrabold title-cyan tabular">
@@ -144,6 +162,16 @@ export function ClientHistoryView({
               </div>
 
               <div className="pt-2 border-t app-border flex flex-wrap items-center justify-end gap-2">
+                {apt.status === 'aguardando_sinal' && !apt.depositPaid && onOpenPixDeposit && (
+                  <button
+                    type="button"
+                    onClick={() => onOpenPixDeposit(apt)}
+                    className="min-h-[40px] px-3.5 rounded-2xl bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-bold flex items-center gap-1.5 transition-colors"
+                  >
+                    <QrCode className="w-4 h-4" />
+                    Pagar sinal (Pix)
+                  </button>
+                )}
                 {hasRoute && (
                   <a
                     href={buildGoogleMapsDirectionsUrl(profile.address, apt.serviceAddress!)}

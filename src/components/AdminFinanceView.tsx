@@ -290,7 +290,13 @@ export function AdminFinanceView({
                         apt.paymentStatus === 'pago' ? 'subtitle-green' : 'text-amber-400'
                       }`}
                     >
-                      {apt.paymentStatus === 'pago' ? 'Pago' : 'A receber'}
+                      {apt.paymentStatus === 'pago'
+                        ? 'Pago'
+                        : apt.status === 'aguardando_sinal'
+                        ? 'Aguardando sinal'
+                        : apt.depositPaid && apt.depositAmount
+                        ? `A receber (sinal ${formatCurrency(apt.depositAmount)} pago)`
+                        : 'A receber'}
                     </div>
                   </div>
                   <button

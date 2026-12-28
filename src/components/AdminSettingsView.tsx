@@ -18,6 +18,7 @@ import {
   ShieldCheck,
   Loader2,
   AlertCircle,
+  QrCode,
 } from 'lucide-react';
 import {
   AdminAccount,
@@ -25,10 +26,18 @@ import {
   CompanyProfile,
   PaymentCategory,
   PaymentMethod,
+  PixKeyType,
   ThemeMode,
   WorkSchedule,
 } from '../types';
-import { formatWeekdayShort, generateId, getTodayISO, normalizePhone } from '../utils/format';
+import {
+  formatCurrency,
+  formatWeekdayShort,
+  generateId,
+  getTodayISO,
+  normalizePhone,
+} from '../utils/format';
+import { calculateDepositAmount } from '../utils/pix';
 import { formatUserFriendlyError } from '../firebase';
 import { AvatarImg } from './AvatarImg';
 import { AddressAutocompleteInput } from './AddressAutocompleteInput';
@@ -50,7 +59,7 @@ interface AdminSettingsViewProps {
   onDeletePaymentMethod: (id: string) => void | Promise<void>;
 }
 
-type SettingsTopic = 'tema' | 'perfil' | 'mural' | 'agenda' | 'pagamentos' | 'admin';
+type SettingsTopic = 'tema' | 'perfil' | 'mural' | 'agenda' | 'pagamentos' | 'sinal' | 'admin';
 
 export function AdminSettingsView({
   theme,
@@ -410,8 +419,16 @@ export function AdminSettingsView({
       icon: CreditCard,
     },
     {
+      id: 'sinal',
+      title: '6. Sinal Antecipado (Pix)',
+      subtitle: draftProfile.depositEnabled
+        ? `Ativo: ${draftProfile.depositPercent ?? 10}% via Pix (${draftProfile.pixKey ? 'Chave definida' : 'Configure a chave'})`
+        : 'Desativado — agendamentos confirmam direto',
+      icon: QrCode,
+    },
+    {
       id: 'admin',
-      title: '6. Conta do Administrador Único',
+      title: '7. Conta do Administrador Único',
       subtitle: admEmail,
       icon: ShieldCheck,
     },
@@ -1007,7 +1024,217 @@ export function AdminSettingsView({
                     </div>
                   )}
 
-                  {/* TOPIC 6: ADMIN */}
+                  {/* TOPIC 6: SINAL ANTECIPADO (PIX) */}
+                  {topic.id === 'sinal' && (
+                    <div className="space-y-4">
+                      <label className="flex items-start justify-between gap-3 p-4 rounded-2xl bg-slate-500/10 border app-border cursor-pointer">
+                        <div className="space-y-0.5">
+                          <span className="block text-sm font-bold text-body">
+                            Exigir sinal antecipado via Pix para confirmar
+                          </span>
+                          <span className="block text-xs text-subtle">
+                            100% gratuito e direto na sua conta. O horário fica pré-reservado até você aprovar o comprovante.
+                          </span>
+                        </div>
+                        <input
+                          type="checkbox"
+                          checked={Boolean(draftProfile.depositEnabled)}
+                          onChange={(e) =>
+                            setDraftProfile({
+                              ...draftProfile,
+                              depositEnabled: e.target.checked,
+                            })
+                          }
+                          className="w-5 h-5 mt-0.5 accent-[#02AAFE] shrink-0"
+                        />
+                      </label>
+
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                        <div>
+                          <label className="block text-xs font-bold subtitle-green mb-1">
+                            Porcentagem do sinal (%)
+                          </label>
+                          <input
+                            type="number"
+                            min="0"
+                            max="100"
+                            step="1"
+                            value={draftProfile.depositPercent ?? 10}
+                            onChange={(e) => {
+                              const raw = Number(e.target.value);
+                              const safe = Number.isFinite(raw) ? Math.max(0, Math.min(100, raw)) : 0;
+                              setDraftProfile({
+                                ...draftProfile,
+                                depositPercent: safe,
+                              });
+                            }}
+                            className="w-full min-h-[46px] px-4 rounded-2xl bg-slate-500/10 border app-border text-sm text-body tabular"
+                          />
+                        </div>
+
+                        <div>
+                          <label className="block text-xs font-bold subtitle-green mb-1">
+                            Tipo da chave Pix
+                          </label>
+                          <select
+                            value={draftProfile.pixKeyType || 'telefone'}
+                            onChange={(e) =>
+                              setDraftProfile({
+                                ...draftProfile,
+                                pixKeyType: e.target.value as PixKeyType,
+                              })
+                            }
+                            className="w-full min-h-[46px] px-4 rounded-2xl bg-slate-500/10 border app-border text-sm text-body"
+                          >
+                            <option value="telefone">Telefone / Celular</option>
+                            <option value="cpf">CPF</option>
+                            <option value="cnpj">CNPJ</option>
+                            <option value="email">E-mail</option>
+                            <option value="aleatoria">Chave aleatória</option>
+                          </select>
+                        </div>
+
+                        <div className="sm:col-span-2">
+                          <label className="block text-xs font-bold subtitle-green mb-1">
+                            Chave Pix para receber o sinal
+                          </label>
+                          <input
+                            type="text"
+                            maxLength={120}
+                            placeholder={
+                              draftProfile.pixKeyType === 'email'
+                                ? 'Ex.: contato@higlavoficial.com'
+                                : draftProfile.pixKeyType === 'cpf'
+                                ? 'Ex.: 000.000.000-00'
+                                : draftProfile.pixKeyType === 'cnpj'
+                                ? 'Ex.: 00.000.000/0001-00'
+                                : draftProfile.pixKeyType === 'aleatoria'
+                                ? 'Cole sua chave aleatória do banco'
+                                : 'Ex.: 11998765432'
+                            }
+                            value={draftProfile.pixKey || ''}
+                            onChange={(e) =>
+                              setDraftProfile({
+                                ...draftProfile,
+                                pixKey: e.target.value,
+                              })
+                            }
+                            className="w-full min-h-[46px] px-4 rounded-2xl bg-slate-500/10 border app-border text-sm text-body"
+                          />
+                        </div>
+
+                        <div>
+                          <label className="block text-xs font-bold text-subtle mb-1">
+                            Nome do favorecido (aparece no Pix)
+                          </label>
+                          <input
+                            type="text"
+                            maxLength={60}
+                            placeholder="Ex.: Higelav"
+                            value={draftProfile.pixRecipientName || ''}
+                            onChange={(e) =>
+                              setDraftProfile({
+                                ...draftProfile,
+                                pixRecipientName: e.target.value,
+                              })
+                            }
+                            className="w-full min-h-[46px] px-4 rounded-2xl bg-slate-500/10 border app-border text-sm text-body"
+                          />
+                        </div>
+
+                        <div>
+                          <label className="block text-xs font-bold text-subtle mb-1">
+                            Cidade da conta Pix
+                          </label>
+                          <input
+                            type="text"
+                            maxLength={40}
+                            placeholder="Ex.: Sao Paulo"
+                            value={draftProfile.pixCity || ''}
+                            onChange={(e) =>
+                              setDraftProfile({
+                                ...draftProfile,
+                                pixCity: e.target.value,
+                              })
+                            }
+                            className="w-full min-h-[46px] px-4 rounded-2xl bg-slate-500/10 border app-border text-sm text-body"
+                          />
+                        </div>
+                      </div>
+
+                      <div className="p-3.5 rounded-2xl bg-[#02AAFE]/10 border border-[#02AAFE]/30 text-xs text-body space-y-1">
+                        <div className="font-bold title-cyan">Simulação rápida (exemplo: R$ 200,00)</div>
+                        {draftProfile.depositEnabled && (draftProfile.depositPercent ?? 10) > 0 ? (
+                          <p className="text-subtle">
+                            O cliente verá QR Code e Pix Copia e Cola no valor exato de{' '}
+                            <strong className="text-body tabular">
+                              {formatCurrency(calculateDepositAmount(200, draftProfile.depositPercent ?? 10))}
+                            </strong>{' '}
+                            ({draftProfile.depositPercent ?? 10}%), e enviará o comprovante pelo WhatsApp.
+                          </p>
+                        ) : (
+                          <p className="text-subtle">
+                            Com o sinal desativado ou em 0%, os agendamentos entram direto como confirmados com opção de avisar no WhatsApp.
+                          </p>
+                        )}
+                      </div>
+
+                      <div className="flex flex-wrap items-center gap-3">
+                        <button
+                          type="button"
+                          disabled={busyKey === 'sinal'}
+                          onClick={async () => {
+                            if (draftProfile.depositEnabled && !draftProfile.pixKey?.trim()) {
+                              showToast('Informe sua chave Pix antes de ativar o sinal.', 'err');
+                              return;
+                            }
+                            setBusyKey('sinal');
+                            try {
+                              await onSaveProfile({
+                                ...draftProfile,
+                                depositEnabled: Boolean(draftProfile.depositEnabled),
+                                depositPercent: Math.max(0, Math.min(100, Number(draftProfile.depositPercent ?? 10))),
+                                pixKey: (draftProfile.pixKey || '').trim(),
+                                pixKeyType: draftProfile.pixKeyType || 'telefone',
+                                pixRecipientName: (draftProfile.pixRecipientName || draftProfile.companyName).trim(),
+                                pixCity: (draftProfile.pixCity || 'Sao Paulo').trim(),
+                              });
+                              markSaved('sinal');
+                              showToast('Configurações de sinal Pix salvas!');
+                            } catch (err) {
+                              showToast(formatUserFriendlyError(err, 'Erro ao salvar configuração de sinal.'), 'err');
+                            } finally {
+                              setBusyKey(null);
+                            }
+                          }}
+                          className={`min-h-[48px] px-6 rounded-2xl text-white font-bold text-sm flex items-center gap-2 transition-colors disabled:opacity-60 ${
+                            savedKey === 'sinal'
+                              ? 'bg-[#22C55E] hover:bg-[#16A34A]'
+                              : 'bg-[#02AAFE] hover:bg-[#0296e0]'
+                          }`}
+                        >
+                          {busyKey === 'sinal' ? (
+                            <>
+                              <Loader2 className="w-4 h-4 animate-spin text-white" />
+                              Salvando...
+                            </>
+                          ) : savedKey === 'sinal' ? (
+                            <>
+                              <Check className="w-4 h-4 text-white" />
+                              Sinal Salvo!
+                            </>
+                          ) : (
+                            <>
+                              <Save className="w-4 h-4 text-white" />
+                              Salvar Sinal Pix
+                            </>
+                          )}
+                        </button>
+                      </div>
+                    </div>
+                  )}
+
+                  {/* TOPIC 7: ADMIN */}
                   {topic.id === 'admin' && (
                     <form onSubmit={handleSaveAdminForm} noValidate className="space-y-4">
                       <p className="text-xs text-subtle">

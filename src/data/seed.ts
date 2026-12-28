@@ -38,6 +38,12 @@ export function createInitialState(): AppState {
       whatsapp: '11998765432',
       instagram: '@higlavoficial',
       address: 'Av. Paulista, 1450 · Sala 402 · São Paulo, SP',
+      depositEnabled: true,
+      depositPercent: 10,
+      pixKey: '11998765432',
+      pixKeyType: 'telefone',
+      pixRecipientName: 'Higelav',
+      pixCity: 'Sao Paulo',
     },
     bulletins: [
       {

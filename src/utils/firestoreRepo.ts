@@ -22,6 +22,7 @@ import {
   ClientRecord,
   CompanyProfile,
   PaymentMethod,
+  PixKeyType,
   SavedAddress,
   ServiceItem,
   ThemeMode,
@@ -160,6 +161,11 @@ export async function fetchPublicAppData(options?: {
         ? defaults.profile.instagram
         : rawInsta;
     theme = data.theme === 'light' ? 'light' : 'dark';
+    const rawPixType = String(data.pixKeyType || defaults.profile.pixKeyType || 'telefone');
+    const validPixTypes: PixKeyType[] = ['telefone', 'cpf', 'cnpj', 'email', 'aleatoria'];
+    const resolvedPixType: PixKeyType = validPixTypes.includes(rawPixType as PixKeyType)
+      ? (rawPixType as PixKeyType)
+      : 'telefone';
     profile = {
       companyName: resolvedCompanyName,
       ownerName: resolvedOwnerName,
@@ -172,6 +178,25 @@ export async function fetchPublicAppData(options?: {
       instagram: resolvedInsta,
       address: String(data.address ?? defaults.profile.address),
       placeId: typeof data.placeId === 'string' && data.placeId ? data.placeId : undefined,
+      depositEnabled:
+        typeof data.depositEnabled === 'boolean'
+          ? data.depositEnabled
+          : defaults.profile.depositEnabled,
+      depositPercent:
+        typeof data.depositPercent === 'number' && Number.isFinite(data.depositPercent)
+          ? Math.max(0, Math.min(100, data.depositPercent))
+          : defaults.profile.depositPercent,
+      pixKey:
+        typeof data.pixKey === 'string' ? data.pixKey : defaults.profile.pixKey,
+      pixKeyType: resolvedPixType,
+      pixRecipientName:
+        typeof data.pixRecipientName === 'string' && data.pixRecipientName.trim()
+          ? data.pixRecipientName
+          : defaults.profile.pixRecipientName,
+      pixCity:
+        typeof data.pixCity === 'string' && data.pixCity.trim()
+          ? data.pixCity
+          : defaults.profile.pixCity,
     };
   }
 
@@ -251,7 +276,14 @@ export async function fetchPublicAppData(options?: {
           installmentValue: 0,
           totalAmount: 0,
           paymentStatus: 'pendente',
-          status: sl.status === 'cancelado' ? 'cancelado' : sl.status === 'concluido' ? 'concluido' : 'agendado',
+          status:
+            sl.status === 'cancelado'
+              ? 'cancelado'
+              : sl.status === 'concluido'
+              ? 'concluido'
+              : sl.status === 'aguardando_sinal'
+              ? 'aguardando_sinal'
+              : 'agendado',
           createdAt: '',
           createdByRole: 'client',
         };
@@ -401,6 +433,25 @@ export async function saveProfileAndTheme(profile: CompanyProfile, theme: ThemeM
       updatedAt: serverTimestamp(),
     };
     if (profile.placeId) payload.placeId = profile.placeId.slice(0, 256);
+    if (typeof profile.depositEnabled === 'boolean') {
+      payload.depositEnabled = profile.depositEnabled;
+    }
+    if (typeof profile.depositPercent === 'number' && Number.isFinite(profile.depositPercent)) {
+      payload.depositPercent = Math.max(0, Math.min(100, Number(profile.depositPercent.toFixed(1))));
+    }
+    if (typeof profile.pixKey === 'string') {
+      payload.pixKey = profile.pixKey.trim().slice(0, 120);
+    }
+    const validPixTypes: PixKeyType[] = ['telefone', 'cpf', 'cnpj', 'email', 'aleatoria'];
+    if (profile.pixKeyType && validPixTypes.includes(profile.pixKeyType)) {
+      payload.pixKeyType = profile.pixKeyType;
+    }
+    if (typeof profile.pixRecipientName === 'string') {
+      payload.pixRecipientName = profile.pixRecipientName.trim().slice(0, 60);
+    }
+    if (typeof profile.pixCity === 'string') {
+      payload.pixCity = profile.pixCity.trim().slice(0, 40);
+    }
     await setDoc(doc(db, 'settings', 'profile'), payload);
   } catch (e) {
     handleFirestoreError(e, OperationType.WRITE, 'settings/profile');
@@ -578,7 +629,24 @@ export async function fetchAdminPrivateData(adminUid: string): Promise<{
       totalAmount: Number(a.totalAmount) || 0,
       paymentStatus: a.paymentStatus === 'pago' ? 'pago' : 'pendente',
       paidAt: typeof a.paidAt === 'string' ? a.paidAt : undefined,
-      status: a.status === 'cancelado' ? 'cancelado' : a.status === 'concluido' ? 'concluido' : 'agendado',
+      depositPercent:
+        typeof a.depositPercent === 'number' && Number.isFinite(a.depositPercent)
+          ? a.depositPercent
+          : undefined,
+      depositAmount:
+        typeof a.depositAmount === 'number' && Number.isFinite(a.depositAmount)
+          ? a.depositAmount
+          : undefined,
+      depositPaid: typeof a.depositPaid === 'boolean' ? a.depositPaid : undefined,
+      depositPaidAt: typeof a.depositPaidAt === 'string' && a.depositPaidAt ? a.depositPaidAt : undefined,
+      status:
+        a.status === 'cancelado'
+          ? 'cancelado'
+          : a.status === 'concluido'
+          ? 'concluido'
+          : a.status === 'aguardando_sinal'
+          ? 'aguardando_sinal'
+          : 'agendado',
       notes: typeof a.notes === 'string' ? a.notes : undefined,
       serviceAddress: typeof a.serviceAddress === 'string' ? a.serviceAddress : undefined,
       placeId: typeof a.placeId === 'string' && a.placeId ? a.placeId : undefined,
@@ -656,7 +724,24 @@ export async function fetchClientPrivateData(uid: string): Promise<{
       totalAmount: Number(a.totalAmount) || 0,
       paymentStatus: a.paymentStatus === 'pago' ? 'pago' : 'pendente',
       paidAt: typeof a.paidAt === 'string' ? a.paidAt : undefined,
-      status: a.status === 'cancelado' ? 'cancelado' : a.status === 'concluido' ? 'concluido' : 'agendado',
+      depositPercent:
+        typeof a.depositPercent === 'number' && Number.isFinite(a.depositPercent)
+          ? a.depositPercent
+          : undefined,
+      depositAmount:
+        typeof a.depositAmount === 'number' && Number.isFinite(a.depositAmount)
+          ? a.depositAmount
+          : undefined,
+      depositPaid: typeof a.depositPaid === 'boolean' ? a.depositPaid : undefined,
+      depositPaidAt: typeof a.depositPaidAt === 'string' && a.depositPaidAt ? a.depositPaidAt : undefined,
+      status:
+        a.status === 'cancelado'
+          ? 'cancelado'
+          : a.status === 'concluido'
+          ? 'concluido'
+          : a.status === 'aguardando_sinal'
+          ? 'aguardando_sinal'
+          : 'agendado',
       notes: typeof a.notes === 'string' ? a.notes : undefined,
       serviceAddress: typeof a.serviceAddress === 'string' ? a.serviceAddress : undefined,
       placeId: typeof a.placeId === 'string' && a.placeId ? a.placeId : undefined,
@@ -791,6 +876,15 @@ export async function createAppointmentAtomic(
     createdByRole: apt.createdByRole,
     createdAt: serverTimestamp(),
   };
+  if (typeof apt.depositPercent === 'number' && Number.isFinite(apt.depositPercent)) {
+    aptPayload.depositPercent = Math.max(0, Math.min(100, Number(apt.depositPercent.toFixed(1))));
+  }
+  if (typeof apt.depositAmount === 'number' && Number.isFinite(apt.depositAmount)) {
+    aptPayload.depositAmount = Math.max(0, Number(apt.depositAmount.toFixed(2)));
+  }
+  if (typeof apt.depositPaid === 'boolean') {
+    aptPayload.depositPaid = apt.depositPaid;
+  }
   if (apt.notes) aptPayload.notes = apt.notes.slice(0, 400);
   if (apt.serviceAddress) aptPayload.serviceAddress = apt.serviceAddress.slice(0, 240);
   if (apt.placeId) aptPayload.placeId = apt.placeId.slice(0, 256);
@@ -829,6 +923,27 @@ export async function toggleAppointmentPaidDoc(
       ...(nextStatus === 'pago' ? { paidAt: new Date().toISOString() } : { paidAt: '' }),
       updatedAt: serverTimestamp(),
     });
+  } catch (e) {
+    handleFirestoreError(e, OperationType.UPDATE, `appointments/${aptId}`);
+  }
+}
+
+export async function confirmAppointmentDepositAtomic(
+  aptId: string,
+  paidAtIso: string
+): Promise<void> {
+  const batch = writeBatch(db);
+  batch.update(doc(db, 'appointments', aptId), {
+    status: 'agendado',
+    depositPaid: true,
+    depositPaidAt: paidAtIso,
+    updatedAt: serverTimestamp(),
+  });
+  batch.update(doc(db, 'publicSlots', aptId), {
+    status: 'agendado',
+  });
+  try {
+    await batch.commit();
   } catch (e) {
     handleFirestoreError(e, OperationType.UPDATE, `appointments/${aptId}`);
   }
@@ -878,6 +993,18 @@ export async function updateAppointmentAtomic(apt: AppointmentRecord): Promise<v
     serviceAddress: (apt.serviceAddress || '').slice(0, 240),
     updatedAt: serverTimestamp(),
   };
+  if (typeof apt.depositPercent === 'number' && Number.isFinite(apt.depositPercent)) {
+    aptUpdate.depositPercent = Math.max(0, Math.min(100, Number(apt.depositPercent.toFixed(1))));
+  }
+  if (typeof apt.depositAmount === 'number' && Number.isFinite(apt.depositAmount)) {
+    aptUpdate.depositAmount = Math.max(0, Number(apt.depositAmount.toFixed(2)));
+  }
+  if (typeof apt.depositPaid === 'boolean') {
+    aptUpdate.depositPaid = apt.depositPaid;
+  }
+  if (typeof apt.depositPaidAt === 'string' && apt.depositPaidAt) {
+    aptUpdate.depositPaidAt = apt.depositPaidAt;
+  }
   if (apt.placeId) aptUpdate.placeId = apt.placeId.slice(0, 256);
   if (typeof apt.travelMinutesBefore === 'number' && Number.isFinite(apt.travelMinutesBefore)) {
     aptUpdate.travelMinutesBefore = Math.max(0, Math.min(300, Math.round(apt.travelMinutesBefore)));

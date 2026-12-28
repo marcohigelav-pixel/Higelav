@@ -16,6 +16,7 @@ import {
   CheckCheck,
   AlertTriangle,
   X,
+  QrCode,
 } from 'lucide-react';
 import {
   AgendaViewMode,
@@ -60,6 +61,7 @@ interface AgendaViewProps {
   ownerName?: string;
   onRequestBook: (serviceId?: string, date?: string) => void;
   onTogglePaid: (appointmentId: string) => void;
+  onConfirmDeposit?: (appointmentId: string) => void;
   onUpdateStatus: (appointmentId: string, status: AppointmentRecord['status']) => void;
   onEditAppointment?: (appointment: AppointmentRecord) => void;
   onDeleteAppointment?: (appointmentId: string) => void;
@@ -80,6 +82,7 @@ export function AgendaView({
   ownerName,
   onRequestBook,
   onTogglePaid,
+  onConfirmDeposit,
   onUpdateStatus,
   onEditAppointment,
   onDeleteAppointment,
@@ -302,6 +305,8 @@ export function AgendaView({
                                 ? 'text-red-400'
                                 : apt.status === 'concluido'
                                 ? 'subtitle-green'
+                                : apt.status === 'aguardando_sinal'
+                                ? 'text-amber-400'
                                 : 'title-cyan'
                             }
                           >
@@ -309,6 +314,8 @@ export function AgendaView({
                               ? 'Cancelado'
                               : apt.status === 'concluido'
                               ? 'Serviço concluído'
+                              : apt.status === 'aguardando_sinal'
+                              ? 'Aguardando sinal'
                               : 'Agendado'}
                           </span>
                           {apt.status !== 'cancelado' && (
@@ -323,6 +330,19 @@ export function AgendaView({
                               </span>
                             </>
                           )}
+                          {apt.depositAmount && apt.depositAmount > 0 ? (
+                            <span
+                              className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-lg border text-[11px] tabular ${
+                                apt.depositPaid
+                                  ? 'bg-[#22C55E]/15 border-[#22C55E]/35 subtitle-green'
+                                  : 'bg-amber-500/15 border-amber-500/35 text-amber-300'
+                              }`}
+                            >
+                              <QrCode className="w-3 h-3" />
+                              Sinal {apt.depositPercent || 0}%: {formatCurrency(apt.depositAmount)}
+                              {apt.depositPaid ? ' (pago)' : ''}
+                            </span>
+                          ) : null}
                           {isOvertime && apt.status !== 'cancelado' && (
                             <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-amber-500/15 border border-amber-500/35 text-amber-300 text-[11px]">
                               <AlertTriangle className="w-3 h-3" />
@@ -411,6 +431,17 @@ export function AgendaView({
                         >
                           <Navigation className="w-4 h-4" />
                           Abrir rota
+                        </button>
+                      )}
+
+                      {apt.status === 'aguardando_sinal' && onConfirmDeposit && (
+                        <button
+                          type="button"
+                          onClick={() => onConfirmDeposit(apt.id)}
+                          className="min-h-[42px] px-3.5 rounded-2xl bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-bold flex items-center gap-1.5 transition-colors"
+                        >
+                          <CheckCircle2 className="w-4 h-4" />
+                          Confirmar sinal pago
                         </button>
                       )}
 
@@ -631,6 +662,8 @@ export function AgendaView({
                               ? 'Concluído'
                               : apt.status === 'cancelado'
                               ? 'Cancelado'
+                              : apt.status === 'aguardando_sinal'
+                              ? 'Aguardando sinal'
                               : apt.paymentStatus === 'pago'
                               ? 'Agendado · Pago'
                               : 'Agendado · Pend.'}
