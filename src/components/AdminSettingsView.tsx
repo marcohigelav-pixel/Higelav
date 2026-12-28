@@ -38,7 +38,7 @@ import {
   normalizePhone,
 } from '../utils/format';
 import { calculateDepositAmount } from '../utils/pix';
-import { formatUserFriendlyError } from '../firebase';
+import { ADMIN_EMAILS, formatUserFriendlyError } from '../firebase';
 import { AvatarImg } from './AvatarImg';
 import { AddressAutocompleteInput } from './AddressAutocompleteInput';
 
@@ -428,8 +428,8 @@ export function AdminSettingsView({
     },
     {
       id: 'admin',
-      title: '7. Conta do Administrador Único',
-      subtitle: admEmail,
+      title: '7. Contas de Administrador Autorizadas',
+      subtitle: `${ADMIN_EMAILS.length} e-mails com acesso admin`,
       icon: ShieldCheck,
     },
   ];
@@ -1237,9 +1237,40 @@ export function AdminSettingsView({
                   {/* TOPIC 7: ADMIN */}
                   {topic.id === 'admin' && (
                     <form onSubmit={handleSaveAdminForm} noValidate className="space-y-4">
-                      <p className="text-xs text-subtle">
-                        Só existe um administrador autorizado: <strong className="title-cyan">{admEmail}</strong> (autenticação segura pelo Firebase Auth).
-                      </p>
+                      <div className="p-4 rounded-2xl bg-slate-500/10 border app-border space-y-2.5">
+                        <div className="flex items-center gap-2 text-xs font-bold subtitle-green">
+                          <ShieldCheck className="w-4 h-4 shrink-0" />
+                          <span>E-mails com autorização de Administrador ({ADMIN_EMAILS.length})</span>
+                        </div>
+                        <ul className="space-y-2">
+                          {ADMIN_EMAILS.map((authorizedEmail) => {
+                            const isCurrent =
+                              admEmail.trim().toLowerCase() === authorizedEmail.toLowerCase();
+                            return (
+                              <li
+                                key={authorizedEmail}
+                                className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 rounded-xl bg-slate-500/10 border app-border text-xs"
+                              >
+                                <span className="font-semibold text-body break-all">
+                                  {authorizedEmail}
+                                </span>
+                                <span
+                                  className={`px-2 py-0.5 rounded-lg font-bold text-[10px] whitespace-nowrap ${
+                                    isCurrent
+                                      ? 'bg-[#22C55E]/20 subtitle-green border border-[#22C55E]/35'
+                                      : 'bg-[#02AAFE]/15 title-cyan border border-[#02AAFE]/30'
+                                  }`}
+                                >
+                                  {isCurrent ? 'Sessão atual' : 'Autorizado'}
+                                </span>
+                              </li>
+                            );
+                          })}
+                        </ul>
+                        <p className="text-[11px] text-quiet leading-relaxed">
+                          Ambos os e-mails possuem acesso completo ao painel (autenticação segura pelo Firebase Auth).
+                        </p>
+                      </div>
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                         <div>
                           <label className="block text-xs font-bold subtitle-green mb-1">Nome completo</label>

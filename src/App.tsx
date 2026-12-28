@@ -654,10 +654,11 @@ export default function App() {
     notify('Você saiu da sua conta.');
   };
 
-  const desktopNavItems: { id: AppTab; label: string }[] =
+  const desktopNavItems: { id: AppTab | 'hoje'; label: string }[] =
     role === 'admin'
       ? [
           { id: 'inicio', label: 'Início' },
+          { id: 'hoje', label: 'Hoje' },
           { id: 'agenda', label: 'Agenda' },
           { id: 'servicos', label: 'Serviços' },
           { id: 'clientes', label: 'Clientes' },
@@ -674,6 +675,9 @@ export default function App() {
           { id: 'inicio', label: 'Início' },
           { id: 'agenda', label: 'Agenda' },
         ];
+
+  const isViewingToday =
+    activeTab === 'agenda' && agendaMode === 'hoje' && agendaDate === getTodayISO();
 
   const defaultServiceDuration = state.services.find((s) => s.active)?.durationMinutes || 30;
 
@@ -697,23 +701,35 @@ export default function App() {
           </button>
 
           <nav className="hidden md:flex items-center gap-6 text-sm font-semibold">
-            {desktopNavItems.map((item) => (
-              <button
-                key={item.id}
-                type="button"
-                onClick={() => {
-                  if (item.id === 'agenda') setAgendaMode('mes');
-                  setActiveTab(item.id);
-                }}
-                className={`whitespace-nowrap shrink-0 transition-colors py-1 border-b-2 ${
-                  activeTab === item.id
-                    ? 'border-[#02AAFE] title-cyan'
-                    : 'border-transparent text-subtle hover:text-body'
-                }`}
-              >
-                {item.label}
-              </button>
-            ))}
+            {desktopNavItems.map((item) => {
+              const isItemActive =
+                item.id === 'hoje'
+                  ? isViewingToday
+                  : item.id === 'agenda'
+                  ? activeTab === 'agenda' && !isViewingToday
+                  : activeTab === item.id;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => {
+                    if (item.id === 'hoje') {
+                      goToTodayShortcut();
+                      return;
+                    }
+                    if (item.id === 'agenda') setAgendaMode('mes');
+                    setActiveTab(item.id);
+                  }}
+                  className={`whitespace-nowrap shrink-0 transition-colors py-1 border-b-2 ${
+                    isItemActive
+                      ? 'border-[#02AAFE] title-cyan'
+                      : 'border-transparent text-subtle hover:text-body'
+                  }`}
+                >
+                  {item.label}
+                </button>
+              );
+            })}
           </nav>
 
           <div className="flex items-center gap-2 shrink-0">
