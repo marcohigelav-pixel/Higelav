@@ -10,21 +10,24 @@ import {
   RotateCcw,
   CalendarDays,
   MapPin,
-  ExternalLink,
+  Navigation,
   Pencil,
   Trash2,
   CheckCheck,
   AlertTriangle,
+  X,
 } from 'lucide-react';
 import {
   AgendaViewMode,
   AppointmentRecord,
+  ClientRecord,
   UserRole,
   WorkSchedule,
 } from '../types';
 import {
   addDays,
   buildGoogleMapsDirectionsUrl,
+  buildWazeUrl,
   buildWhatsAppUrl,
   computeAvailableSlots,
   formatCurrency,
@@ -39,6 +42,7 @@ import {
   parseISODate,
   toISODate,
 } from '../utils/format';
+import { BirthdayBoard } from './BirthdayBoard';
 
 interface AgendaViewProps {
   role: UserRole;
@@ -47,6 +51,7 @@ interface AgendaViewProps {
   selectedDate: string;
   onSelectDate: (iso: string) => void;
   appointments: AppointmentRecord[];
+  clients?: ClientRecord[];
   schedule: WorkSchedule;
   defaultServiceDuration: number;
   companyAddress?: string;
@@ -67,6 +72,7 @@ export function AgendaView({
   selectedDate,
   onSelectDate,
   appointments,
+  clients = [],
   schedule,
   defaultServiceDuration,
   companyAddress,
@@ -81,6 +87,12 @@ export function AgendaView({
   const isAdmin = role === 'admin';
   const [selectedYear, setSelectedYear] = useState(() => parseISODate(selectedDate).getFullYear());
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
+  const [routeChoice, setRouteChoice] = useState<{
+    clientName: string;
+    destination: string;
+    origin: string;
+    originLabel: string;
+  } | null>(null);
   const selectedMonth = parseISODate(selectedDate).getMonth();
 
   const shiftDate = (delta: number) => {
@@ -243,6 +255,9 @@ export function AgendaView({
               {formatDateBR(selectedDate)}
             </span>
           </div>
+          {isAdmin && selectedDate === todayISO && (
+            <BirthdayBoard clients={clients} ownerName={ownerName} compact />
+          )}
           {isAdmin ? (
             dayAppointments.length === 0 ? (
               <div className="app-surface rounded-3xl p-8 text-center space-y-3">
@@ -260,7 +275,10 @@ export function AgendaView({
                     .reverse()
                     .find((p) => p.status !== 'cancelado' && p.serviceAddress) || null;
                   const originAddress = (prevActive?.serviceAddress || companyAddress || '').trim();
-                  const hasRoute = Boolean(apt.serviceAddress && originAddress);
+                  const originLabel = prevActive?.serviceAddress
+                    ? `Após ${prevActive.clientName} (${prevActive.endTime})`
+                    : 'Saída da base da empresa';
+                  const hasRoute = Boolean(apt.serviceAddress);
                   const isOvertime = apt.endTime > schedule.endTime;
                   return (
                   <div
@@ -331,11 +349,22 @@ export function AgendaView({
                     </div>
 
                     {apt.serviceAddress && (
-                      <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-subtle pt-2 border-t app-border">
-                        <span className="flex items-start gap-1.5 min-w-0">
-                          <MapPin className="w-3.5 h-3.5 title-cyan shrink-0 mt-0.5" />
-                          <span className="truncate">{apt.serviceAddress}</span>
-                        </span>
+                      <div className="flex flex-wrap items-center justify-between gap-2 text-xs pt-2 border-t app-border">
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setRouteChoice({
+                              clientName: apt.clientName,
+                              destination: apt.serviceAddress!,
+                              origin: originAddress,
+                              originLabel,
+                            })
+                          }
+                          className="flex items-start gap-1.5 min-w-0 text-left title-cyan hover:underline font-semibold"
+                        >
+                          <MapPin className="w-3.5 h-3.5 shrink-0 mt-0.5" />
+                          <span className="break-words">{apt.serviceAddress}</span>
+                        </button>
                         {typeof apt.travelMinutesBefore === 'number' && (
                           <span className="subtitle-green font-bold tabular whitespace-nowrap">
                             ~{apt.travelMinutesBefore} min
@@ -368,15 +397,21 @@ export function AgendaView({
                       </a>
 
                       {hasRoute && (
-                        <a
-                          href={buildGoogleMapsDirectionsUrl(originAddress, apt.serviceAddress!)}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="min-h-[42px] px-3.5 rounded-2xl bg-slate-500/15 hover:bg-slate-500/25 text-body text-xs font-bold flex items-center gap-1.5 transition-colors"
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setRouteChoice({
+                              clientName: apt.clientName,
+                              destination: apt.serviceAddress!,
+                              origin: originAddress,
+                              originLabel,
+                            })
+                          }
+                          className="min-h-[42px] px-3.5 rounded-2xl bg-[#02AAFE]/15 hover:bg-[#02AAFE]/25 title-cyan text-xs font-bold flex items-center gap-1.5 transition-colors"
                         >
-                          <ExternalLink className="w-4 h-4" />
-                          Rota no Maps
-                        </a>
+                          <Navigation className="w-4 h-4" />
+                          Abrir rota
+                        </button>
                       )}
 
                       {apt.status === 'agendado' && (
@@ -761,6 +796,68 @@ export function AgendaView({
               </button>
             );
           })}
+        </div>
+      )}
+      {/* Modal de Escolha de Rota (Google Maps ou Waze) */}
+      {routeChoice && (
+        <div
+          className="fixed inset-0 z-[70] flex items-end sm:items-center justify-center bg-black/75 backdrop-blur-sm p-0 sm:p-4"
+          onClick={() => setRouteChoice(null)}
+        >
+          <div
+            className="app-surface w-full sm:max-w-sm rounded-t-3xl sm:rounded-3xl p-5 sm:p-6 space-y-4 shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-start justify-between gap-3">
+              <div className="min-w-0">
+                <h3 className="text-lg font-extrabold title-cyan">Abrir rota</h3>
+                <p className="text-xs text-subtle mt-0.5 truncate">{routeChoice.clientName}</p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setRouteChoice(null)}
+                className="w-9 h-9 rounded-xl bg-slate-500/10 hover:bg-slate-500/20 flex items-center justify-center shrink-0"
+                aria-label="Fechar"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="p-3.5 rounded-2xl bg-slate-500/10 border app-border space-y-1">
+              <p className="text-xs font-bold text-body flex items-start gap-1.5">
+                <MapPin className="w-4 h-4 title-cyan shrink-0 mt-0.5" />
+                <span>{routeChoice.destination}</span>
+              </p>
+              <p className="text-[11px] text-quiet pl-5">{routeChoice.originLabel}</p>
+            </div>
+
+            <div className="space-y-2.5">
+              <a
+                href={
+                  routeChoice.origin
+                    ? buildGoogleMapsDirectionsUrl(routeChoice.origin, routeChoice.destination)
+                    : `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(routeChoice.destination)}`
+                }
+                target="_blank"
+                rel="noopener noreferrer"
+                onClick={() => setRouteChoice(null)}
+                className="w-full min-h-[48px] px-4 rounded-2xl bg-[#02AAFE] hover:bg-[#0296e0] text-white text-sm font-bold flex items-center justify-center gap-2 transition-colors"
+              >
+                <Navigation className="w-4 h-4" />
+                Abrir no Google Maps
+              </a>
+              <a
+                href={buildWazeUrl(routeChoice.destination)}
+                target="_blank"
+                rel="noopener noreferrer"
+                onClick={() => setRouteChoice(null)}
+                className="w-full min-h-[48px] px-4 rounded-2xl bg-[#33CCFF] hover:bg-[#1abef5] text-slate-950 text-sm font-bold flex items-center justify-center gap-2 transition-colors"
+              >
+                <Navigation className="w-4 h-4" />
+                Abrir no Waze
+              </a>
+            </div>
+          </div>
         </div>
       )}
     </div>

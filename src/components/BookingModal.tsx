@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { X, Check, Clock, Calendar, CreditCard, Wallet, UserPlus, AlertCircle, Navigation, ExternalLink, MessageCircle, AlertTriangle, Loader2 } from 'lucide-react';
+import { X, Check, Clock, Calendar, CreditCard, Wallet, UserPlus, AlertCircle, Navigation, ExternalLink, MessageCircle, AlertTriangle, Loader2, MapPin, Plus, Trash2 } from 'lucide-react';
 import { formatUserFriendlyError } from '../firebase';
 import {
   AppointmentRecord,
@@ -7,6 +7,7 @@ import {
   CompanyProfile,
   PaymentCategory,
   PaymentMethod,
+  SavedAddress,
   ServiceItem,
   UserRole,
   WorkSchedule,
@@ -46,6 +47,7 @@ interface BookingModalProps {
   companyProfile: CompanyProfile;
   onConfirmBooking: (appointment: AppointmentRecord, newClient?: ClientRecord) => void | Promise<void>;
   onUpdateBooking?: (appointment: AppointmentRecord) => void | Promise<void>;
+  onSaveClientAddresses?: (clientId: string, savedAddresses: SavedAddress[], primaryAddress?: string) => Promise<void>;
 }
 
 export function BookingModal({
@@ -65,6 +67,7 @@ export function BookingModal({
   companyProfile,
   onConfirmBooking,
   onUpdateBooking,
+  onSaveClientAddresses,
 }: BookingModalProps) {
   const isEditing = Boolean(editingAppointment);
 
@@ -129,13 +132,22 @@ export function BookingModal({
   const [newCliAddress, setNewCliAddress] = useState('');
   const [newCliPlaceId, setNewCliPlaceId] = useState<string | undefined>(undefined);
 
-  // Service location & travel estimate
+  // Service location & multiple saved addresses
   const [serviceAddress, setServiceAddress] = useState(
-    () => editingAppointment?.serviceAddress || initialClient?.address || ''
+    () => editingAppointment?.serviceAddress || initialClient?.address || initialClient?.savedAddresses?.[0]?.address || ''
   );
   const [servicePlaceId, setServicePlaceId] = useState<string | undefined>(
-    () => editingAppointment?.placeId || initialClient?.placeId
+    () => editingAppointment?.placeId || initialClient?.placeId || initialClient?.savedAddresses?.[0]?.placeId
   );
+  const [addingNewAddress, setAddingNewAddress] = useState(() => {
+    if (editingAppointment?.serviceAddress) return false;
+    const hasSaved = Boolean(
+      initialClient?.savedAddresses?.length || initialClient?.address?.trim()
+    );
+    return !hasSaved;
+  });
+  const [newAddressLabel, setNewAddressLabel] = useState('');
+  const [saveAddressForFuture, setSaveAddressForFuture] = useState(true);
   const [manualTravelMinutes, setManualTravelMinutes] = useState<string>(() => {
     if (typeof editingAppointment?.travelMinutesBefore === 'number') {
       return String(editingAppointment.travelMinutesBefore);
@@ -149,6 +161,32 @@ export function BookingModal({
 
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
+
+  const activeClientObj = useMemo(() => {
+    if (role === 'admin') {
+      if (createNewClient) return null;
+      return clients.find((c) => c.id === selectedClientId) || null;
+    }
+    return currentClient;
+  }, [role, createNewClient, clients, selectedClientId, currentClient]);
+
+  const savedAddressList = useMemo<SavedAddress[]>(() => {
+    if (!activeClientObj) return [];
+    const list: SavedAddress[] = [...(activeClientObj.savedAddresses || [])];
+    const primary = activeClientObj.address?.trim();
+    if (
+      primary &&
+      !list.some((item) => item.address.trim().toLowerCase() === primary.toLowerCase())
+    ) {
+      list.unshift({
+        id: 'primary',
+        label: 'Principal',
+        address: primary,
+        placeId: activeClientObj.placeId,
+      });
+    }
+    return list;
+  }, [activeClientObj]);
 
   const selectedServices = useMemo(
     () => activeServices.filter((s) => selectedServiceIds.includes(s.id)),
@@ -219,8 +257,10 @@ export function BookingModal({
     lastSyncedClientIdRef.current = selectedClientId;
     const found = clients.find((c) => c.id === selectedClientId);
     if (found) {
-      setServiceAddress(found.address || '');
-      setServicePlaceId(found.placeId);
+      const firstAddr = found.savedAddresses?.[0]?.address || found.address || '';
+      setServiceAddress(firstAddr);
+      setServicePlaceId(found.savedAddresses?.[0]?.placeId || found.placeId);
+      setAddingNewAddress(!firstAddr);
     }
   }, [role, createNewClient, selectedClientId, clients]);
 
@@ -354,13 +394,17 @@ export function BookingModal({
           setError('Este telefone já está cadastrado. Selecione o cliente na lista.');
           return;
         }
+        const cleanNewAddr = newCliAddress.trim();
         newlyCreatedClient = {
           id: generateId('cli'),
           name: newCliName.trim(),
           birthDate: newCliBirth || '',
           phone: digits,
-          address: newCliAddress.trim(),
+          address: cleanNewAddr,
           placeId: newCliPlaceId,
+          savedAddresses: cleanNewAddr
+            ? [{ id: generateId('addr'), label: 'Casa', address: cleanNewAddr, placeId: newCliPlaceId }]
+            : [],
           createdAt: new Date().toISOString(),
         };
         targetClient = newlyCreatedClient;
@@ -380,10 +424,44 @@ export function BookingModal({
       return;
     }
 
-    const resolvedAddress =
-      (createNewClient ? newCliAddress : serviceAddress).trim() || targetClient.address || undefined;
+    const resolvedAddress = (createNewClient ? newCliAddress : serviceAddress).trim();
+    if (resolvedAddress.length < 4) {
+      setError('Informe o endereço completo onde o serviço será realizado.');
+      return;
+    }
     const resolvedPlaceId =
       (createNewClient ? newCliPlaceId : servicePlaceId) || targetClient.placeId;
+
+    const persistAddressIfNeeded = async () => {
+      if (createNewClient || !onSaveClientAddresses || !saveAddressForFuture || !targetClient) return;
+      const alreadyExists = savedAddressList.some(
+        (item) => item.address.trim().toLowerCase() === resolvedAddress.toLowerCase()
+      );
+      if (alreadyExists) return;
+      const label = newAddressLabel.trim() || (savedAddressList.length === 0 ? 'Casa' : `Endereço ${savedAddressList.length + 1}`);
+      const nextList: SavedAddress[] = [
+        ...savedAddressList.filter((item) => item.id !== 'primary'),
+        ...(savedAddressList.some((item) => item.id === 'primary')
+          ? [{
+              id: generateId('addr'),
+              label: 'Principal',
+              address: savedAddressList.find((item) => item.id === 'primary')!.address,
+              placeId: savedAddressList.find((item) => item.id === 'primary')!.placeId,
+            }]
+          : []),
+        {
+          id: generateId('addr'),
+          label: label.slice(0, 40),
+          address: resolvedAddress,
+          ...(resolvedPlaceId ? { placeId: resolvedPlaceId } : {}),
+        },
+      ].slice(0, 20);
+      await onSaveClientAddresses(
+        targetClient.id,
+        nextList,
+        targetClient.address?.trim() ? undefined : resolvedAddress
+      );
+    };
 
     if (editingAppointment && onUpdateBooking) {
       const updated: AppointmentRecord = {
@@ -415,6 +493,7 @@ export function BookingModal({
       };
       setSaving(true);
       try {
+        await persistAddressIfNeeded();
         await onUpdateBooking(updated);
         onClose();
       } catch (err) {
@@ -459,6 +538,7 @@ export function BookingModal({
 
     setSaving(true);
     try {
+      await persistAddressIfNeeded();
       await onConfirmBooking(appointment, newlyCreatedClient);
       onClose();
     } catch (err) {
@@ -751,14 +831,125 @@ export function BookingModal({
               </div>
 
               {!createNewClient && (
-                <AddressAutocompleteInput
-                  value={serviceAddress}
-                  onChange={(val) => {
-                    setServiceAddress(val);
-                    setServicePlaceId(undefined);
-                  }}
-                  placeholder="Rua, número, bairro, cidade"
-                />
+                <div className="space-y-2.5">
+                  {savedAddressList.length > 0 && (
+                    <div className="space-y-2">
+                      <p className="text-[11px] font-semibold text-subtle">
+                        Endereços salvos — toque para selecionar:
+                      </p>
+                      <div className="space-y-1.5">
+                        {savedAddressList.map((item) => {
+                          const isSelected =
+                            !addingNewAddress &&
+                            serviceAddress.trim().toLowerCase() === item.address.trim().toLowerCase();
+                          return (
+                            <div
+                              key={item.id}
+                              className={`rounded-xl border px-3 py-2.5 flex items-center justify-between gap-2 transition-colors ${
+                                isSelected
+                                  ? 'border-[#02AAFE] bg-[#02AAFE]/10'
+                                  : 'app-border hover:bg-slate-500/10'
+                              }`}
+                            >
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setServiceAddress(item.address);
+                                  setServicePlaceId(item.placeId);
+                                  setAddingNewAddress(false);
+                                }}
+                                className="flex items-start gap-2 min-w-0 flex-1 text-left"
+                              >
+                                <MapPin className={`w-4 h-4 shrink-0 mt-0.5 ${isSelected ? 'title-cyan' : 'text-quiet'}`} />
+                                <span className="min-w-0">
+                                  <span className="block text-xs font-bold text-body truncate">
+                                    {item.label}
+                                  </span>
+                                  <span className="block text-[11px] text-subtle break-words">
+                                    {item.address}
+                                  </span>
+                                </span>
+                              </button>
+                              {onSaveClientAddresses && activeClientObj && item.id !== 'primary' && (
+                                <button
+                                  type="button"
+                                  onClick={async () => {
+                                    const filtered = (activeClientObj.savedAddresses || []).filter(
+                                      (a) => a.id !== item.id
+                                    );
+                                    try {
+                                      await onSaveClientAddresses(activeClientObj.id, filtered);
+                                      if (isSelected) {
+                                        const fallback = filtered[0]?.address || activeClientObj.address || '';
+                                        setServiceAddress(fallback);
+                                        setAddingNewAddress(!fallback);
+                                      }
+                                    } catch (err) {
+                                      setError(formatUserFriendlyError(err, 'Não foi possível remover o endereço.'));
+                                    }
+                                  }}
+                                  className="w-8 h-8 rounded-lg hover:bg-red-500/15 text-red-400 flex items-center justify-center shrink-0"
+                                  aria-label={`Remover ${item.label}`}
+                                >
+                                  <Trash2 className="w-3.5 h-3.5" />
+                                </button>
+                              )}
+                            </div>
+                          );
+                        })}
+                      </div>
+
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (!addingNewAddress) {
+                            setServiceAddress('');
+                            setServicePlaceId(undefined);
+                            setNewAddressLabel('');
+                            setSaveAddressForFuture(true);
+                          }
+                          setAddingNewAddress((v) => !v);
+                        }}
+                        className="text-xs font-bold title-cyan inline-flex items-center gap-1 hover:underline"
+                      >
+                        <Plus className="w-3.5 h-3.5" />
+                        {addingNewAddress ? 'Cancelar novo endereço' : 'Usar / cadastrar novo endereço'}
+                      </button>
+                    </div>
+                  )}
+
+                  {(addingNewAddress || savedAddressList.length === 0) && (
+                    <div className="space-y-2.5 pt-1">
+                      <input
+                        type="text"
+                        maxLength={40}
+                        value={newAddressLabel}
+                        onChange={(e) => setNewAddressLabel(e.target.value)}
+                        placeholder="Apelido (opcional — ex.: Casa, Apartamento, Trabalho)"
+                        className="w-full min-h-[42px] px-3.5 rounded-xl bg-slate-500/10 border app-border text-xs text-body focus:outline-none focus:ring-2 focus:ring-[#02AAFE]"
+                      />
+                      <AddressAutocompleteInput
+                        value={serviceAddress}
+                        onChange={(val) => {
+                          setServiceAddress(val);
+                          setServicePlaceId(undefined);
+                        }}
+                        placeholder="Rua, número, bairro, cidade *"
+                      />
+                      {onSaveClientAddresses && (
+                        <label className="flex items-center gap-2 text-xs text-subtle cursor-pointer select-none">
+                          <input
+                            type="checkbox"
+                            checked={saveAddressForFuture}
+                            onChange={(e) => setSaveAddressForFuture(e.target.checked)}
+                            className="w-4 h-4 rounded accent-[#02AAFE]"
+                          />
+                          <span>Salvar este endereço para próximos agendamentos</span>
+                        </label>
+                      )}
+                    </div>
+                  )}
+                </div>
               )}
 
               {role === 'admin' ? (

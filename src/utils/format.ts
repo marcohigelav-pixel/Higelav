@@ -61,6 +61,14 @@ export function buildGoogleMapsDirectionsUrl(origin: string, destination: string
   return `https://www.google.com/maps/dir/?${params.toString()}`;
 }
 
+export function buildWazeUrl(destination: string): string {
+  const params = new URLSearchParams({
+    q: destination,
+    navigate: 'yes',
+  });
+  return `https://www.waze.com/ul?${params.toString()}`;
+}
+
 export function getTodayISO(): string {
   const now = new Date();
   return toISODate(now);

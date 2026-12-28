@@ -116,13 +116,14 @@ service cloud.firestore {
 
     function isValidClient(data) {
       return data.keys().hasAll(['uid', 'name', 'phone', 'address', 'createdAt'])
-        && data.keys().hasOnly(['uid', 'name', 'birthDate', 'phone', 'address', 'placeId', 'email', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'name', 'birthDate', 'phone', 'address', 'placeId', 'savedAddresses', 'email', 'createdAt', 'updatedAt'])
         && data.uid is string && data.uid.size() >= 1 && data.uid.size() <= 128
         && data.name is string && data.name.size() >= 2 && data.name.size() <= 120
         && (!('birthDate' in data) || (data.birthDate is string && data.birthDate.size() <= 10))
         && data.phone is string && data.phone.matches('^[0-9]{10,15}$')
         && data.address is string && data.address.size() <= 240
         && (!('placeId' in data) || (data.placeId is string && data.placeId.size() <= 256))
+        && (!('savedAddresses' in data) || (data.savedAddresses is list && data.savedAddresses.size() <= 20 && (data.savedAddresses.size() == 0 || data.savedAddresses[0] is map)))
         && (!('email' in data) || (data.email is string && data.email.size() <= 160))
         && data.createdAt is timestamp
         && (!('updatedAt' in data) || data.updatedAt is timestamp);
@@ -257,7 +258,7 @@ service cloud.firestore {
 
     // Private client profiles (PII protected)
     match /clients/{clientId} {
-      allow get: if isSignedIn() && isValidId(clientId) && (isAdmin() || resource.data.uid == request.auth.uid);
+      allow get: if isSignedIn() && isValidId(clientId) && (isAdmin() || clientId == request.auth.uid || resource.data.uid == request.auth.uid);
       allow list: if isAdmin() || (isSignedIn() && resource.data.uid == request.auth.uid);
       allow create: if isSignedIn() && isValidId(clientId) && isValidClient(incoming())
         && incoming().createdAt == request.time
@@ -273,7 +274,7 @@ service cloud.firestore {
           isAdmin() ||
           (
             existing().uid == request.auth.uid &&
-            incoming().diff(existing()).affectedKeys().hasOnly(['name', 'birthDate', 'phone', 'address', 'placeId', 'updatedAt'])
+            incoming().diff(existing()).affectedKeys().hasOnly(['name', 'birthDate', 'phone', 'address', 'placeId', 'savedAddresses', 'updatedAt'])
           )
         );
       allow delete: if isAdmin() && isValidId(clientId);

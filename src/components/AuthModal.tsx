@@ -1,6 +1,22 @@
 import React, { useState } from 'react';
 import { User } from 'firebase/auth';
-import { X, ShieldCheck, LogIn, Mail, Lock, Calendar, Phone, AlertCircle, UserCheck, Eye, EyeOff, RefreshCw, CheckCircle2, LogOut } from 'lucide-react';
+import {
+  X,
+  ShieldCheck,
+  LogIn,
+  Mail,
+  Lock,
+  Calendar,
+  Phone,
+  AlertCircle,
+  UserCheck,
+  Eye,
+  EyeOff,
+  RefreshCw,
+  CheckCircle2,
+  LogOut,
+  User as UserIcon,
+} from 'lucide-react';
 import {
   isAdminEmail,
   isListedAdminEmail,
@@ -13,7 +29,13 @@ import {
 } from '../firebase';
 import { ClientRecord } from '../types';
 import { normalizePhone } from '../utils/format';
-import { AddressAutocompleteInput } from './AddressAutocompleteInput';
+
+export interface SignupProfileDraft {
+  firstName: string;
+  lastName: string;
+  phone: string;
+  birthDate: string;
+}
 
 interface AuthModalProps {
   isOpen: boolean;
@@ -26,8 +48,16 @@ interface AuthModalProps {
   } | null;
   unverifiedAdminUser?: User | null;
   onAdminVerified?: () => void;
+  onPrepareSignupProfile?: (draft: SignupProfileDraft) => void;
   onCompleteClientProfile: (client: ClientRecord, uid: string, email: string) => Promise<void>;
   onAuthSuccess?: () => void;
+}
+
+function splitName(fullName: string): { first: string; last: string } {
+  const parts = fullName.trim().split(/\s+/).filter(Boolean);
+  if (parts.length === 0) return { first: '', last: '' };
+  if (parts.length === 1) return { first: parts[0], last: '' };
+  return { first: parts[0], last: parts.slice(1).join(' ') };
 }
 
 export function AuthModal({
@@ -37,6 +67,7 @@ export function AuthModal({
   needsClientProfile,
   unverifiedAdminUser,
   onAdminVerified,
+  onPrepareSignupProfile,
   onCompleteClientProfile,
   onAuthSuccess,
 }: AuthModalProps) {
@@ -44,16 +75,23 @@ export function AuthModal({
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
+
+  // Fields used in Email/Password signup (Cadastre-se)
+  const [firstName, setFirstName] = useState('');
+  const [lastName, setLastName] = useState('');
+  const [signupPhone, setSignupPhone] = useState('');
+  const [signupBirthDate, setSignupBirthDate] = useState('');
+
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [info, setInfo] = useState('');
 
-  // Complete client registration state (after first Firebase Auth login)
-  const [cliName, setCliName] = useState(needsClientProfile?.displayName || '');
+  // Complete client registration state (after 1st Google login)
+  const initialGoogleNames = splitName(needsClientProfile?.displayName || '');
+  const [cliFirstName, setCliFirstName] = useState(initialGoogleNames.first);
+  const [cliLastName, setCliLastName] = useState(initialGoogleNames.last);
   const [cliBirthDate, setCliBirthDate] = useState('');
   const [cliPhone, setCliPhone] = useState('');
-  const [cliAddress, setCliAddress] = useState('');
-  const [cliPlaceId, setCliPlaceId] = useState<string | undefined>(undefined);
 
   if (!isOpen) return null;
 
@@ -63,11 +101,15 @@ export function AuthModal({
     if (msg.includes('operation-not-allowed')) {
       return 'O login por E-mail/Senha ainda não foi ativado no painel do Firebase. Use "Continuar com Google" ou ative E-mail/Senha no Console do Firebase.';
     }
-    if (msg.includes('invalid-credential') || msg.includes('wrong-password') || msg.includes('user-not-found')) {
+    if (
+      msg.includes('invalid-credential') ||
+      msg.includes('wrong-password') ||
+      msg.includes('user-not-found')
+    ) {
       return 'E-mail ou senha incorretos.';
     }
     if (msg.includes('email-already-in-use')) {
-      return 'Este e-mail já está cadastrado. Clique em "Entrar".';
+      return 'Este e-mail já está cadastrado. Toque em "Entrar" logo abaixo.';
     }
     if (msg.includes('weak-password')) {
       return 'A senha precisa ter pelo menos 6 caracteres.';
@@ -78,6 +120,9 @@ export function AuthModal({
     if (msg.includes('too-many-requests')) {
       return 'Muitas tentativas seguidas. Aguarde alguns instantes e tente novamente.';
     }
+    if (msg.includes('network-request-failed')) {
+      return 'Sem conexão com a internet. Verifique sua rede e tente novamente.';
+    }
     return 'Não foi possível concluir o acesso. Tente novamente.';
   };
 
@@ -87,6 +132,7 @@ export function AuthModal({
     setBusy(true);
     try {
       const cred = await signInWithGoogle();
+      setError('');
       if (isAdminEmail(cred.user.email, cred.user.emailVerified)) {
         onAuthSuccess?.();
         onClose();
@@ -103,21 +149,70 @@ export function AuthModal({
     e.preventDefault();
     setError('');
     setInfo('');
+
+    const cleanEmail = email.trim();
+    if (!cleanEmail || !cleanEmail.includes('@')) {
+      setError('Informe um e-mail válido.');
+      return;
+    }
+    if (password.length < 6) {
+      setError('A senha precisa ter pelo menos 6 caracteres.');
+      return;
+    }
+
+    if (emailAction === 'signup') {
+      const cleanFirst = firstName.trim();
+      const cleanLast = lastName.trim();
+      const digits = normalizePhone(signupPhone);
+
+      if (cleanFirst.length < 2) {
+        setError('Informe seu nome.');
+        return;
+      }
+      if (cleanLast.length < 2) {
+        setError('Informe seu sobrenome.');
+        return;
+      }
+      if (digits.length < 10 || digits.length > 15) {
+        setError('Informe um telefone/WhatsApp válido com DDD (10 a 15 dígitos).');
+        return;
+      }
+      if (!signupBirthDate) {
+        setError('Informe sua data de nascimento.');
+        return;
+      }
+
+      onPrepareSignupProfile?.({
+        firstName: cleanFirst,
+        lastName: cleanLast,
+        phone: digits,
+        birthDate: signupBirthDate,
+      });
+    }
+
     setBusy(true);
     try {
       if (emailAction === 'login') {
-        const cred = await signInWithEmail(email, password);
+        const cred = await signInWithEmail(cleanEmail, password);
+        setError('');
         if (isAdminEmail(cred.user.email, cred.user.emailVerified)) {
           onAuthSuccess?.();
           onClose();
         } else if (isListedAdminEmail(cred.user.email) && !cred.user.emailVerified) {
           setInfo('Falta apenas confirmar o e-mail administrativo para liberar o painel.');
+        } else {
+          onAuthSuccess?.();
+          onClose();
         }
       } else {
-        await registerWithEmail(email, password);
+        await registerWithEmail(cleanEmail, password);
+        setError('');
+        onAuthSuccess?.();
       }
-      onAuthSuccess?.();
     } catch (err) {
+      if (emailAction === 'signup') {
+        onPrepareSignupProfile?.({ firstName: '', lastName: '', phone: '', birthDate: '' });
+      }
       setError(translateAuthError(err));
     } finally {
       setBusy(false);
@@ -135,7 +230,9 @@ export function AuthModal({
     setBusy(true);
     try {
       await sendPasswordReset(clean);
-      setInfo(`Enviamos um link para redefinir a senha para ${clean}. Confira também a caixa de spam.`);
+      setInfo(
+        `Enviamos um link para redefinir a senha para ${clean}. Confira também a caixa de spam.`
+      );
     } catch (err) {
       setError(translateAuthError(err));
     } finally {
@@ -150,7 +247,9 @@ export function AuthModal({
     setBusy(true);
     try {
       await sendVerificationEmail(unverifiedAdminUser);
-      setInfo(`Link de confirmação enviado para ${unverifiedAdminUser.email}. Abra seu e-mail, clique no link e toque em "Já confirmei".`);
+      setInfo(
+        `Link de confirmação enviado para ${unverifiedAdminUser.email}. Abra seu e-mail, clique no link e toque em "Já confirmei".`
+      );
     } catch (err) {
       setError(translateAuthError(err));
     } finally {
@@ -170,7 +269,9 @@ export function AuthModal({
         onAdminVerified?.();
         onClose();
       } else {
-        setError('Ainda não identificamos a confirmação. Clique no link enviado ao seu e-mail e tente novamente.');
+        setError(
+          'Ainda não identificamos a confirmação. Clique no link enviado ao seu e-mail e tente novamente.'
+        );
       }
     } catch (err) {
       setError(translateAuthError(err));
@@ -184,23 +285,25 @@ export function AuthModal({
     if (!needsClientProfile) return;
     setError('');
 
-    const cleanName = (cliName || needsClientProfile.displayName).trim();
+    const cleanFirst = cliFirstName.trim();
+    const cleanLast = cliLastName.trim();
+    const fullName = `${cleanFirst} ${cleanLast}`.trim();
     const digits = normalizePhone(cliPhone);
 
-    if (cleanName.length < 2) {
-      setError('Informe seu nome completo.');
+    if (cleanFirst.length < 2) {
+      setError('Informe seu nome.');
+      return;
+    }
+    if (cleanLast.length < 2) {
+      setError('Informe seu sobrenome.');
       return;
     }
     if (!cliBirthDate) {
       setError('Informe sua data de nascimento.');
       return;
     }
-    if (digits.length < 10) {
-      setError('Informe um telefone/WhatsApp válido com DDD.');
-      return;
-    }
-    if (cliAddress.trim().length < 4) {
-      setError('Informe seu endereço.');
+    if (digits.length < 10 || digits.length > 15) {
+      setError('Informe um telefone/WhatsApp válido com DDD (10 a 15 dígitos).');
       return;
     }
 
@@ -209,11 +312,11 @@ export function AuthModal({
       await onCompleteClientProfile(
         {
           id: needsClientProfile.uid,
-          name: cleanName,
+          name: fullName,
           birthDate: cliBirthDate,
           phone: digits,
-          address: cliAddress.trim(),
-          placeId: cliPlaceId,
+          address: '',
+          savedAddresses: [],
           createdAt: new Date().toISOString(),
         },
         needsClientProfile.uid,
@@ -317,40 +420,40 @@ export function AuthModal({
             </button>
           </div>
         ) : needsClientProfile ? (
-          <form onSubmit={handleCompleteProfile} className="space-y-3.5">
-            <div>
-              <label className="block text-xs font-bold subtitle-green mb-1">Nome completo</label>
-              <input
-                type="text"
-                required
-                value={cliName}
-                onChange={(e) => setCliName(e.target.value)}
-                placeholder="Seu nome completo"
-                className="w-full min-h-[46px] px-4 rounded-2xl bg-slate-500/10 border app-border text-sm text-body focus:outline-none focus:ring-2 focus:ring-[#02AAFE]"
-              />
-            </div>
-
+          <form onSubmit={handleCompleteProfile} noValidate className="space-y-3.5">
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
-                <label className="block text-xs font-bold subtitle-green mb-1">Data de nascimento</label>
+                <label className="block text-xs font-bold subtitle-green mb-1">Nome</label>
                 <div className="relative">
-                  <Calendar className="w-4 h-4 text-quiet absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                  <UserIcon className="w-4 h-4 text-quiet absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
                   <input
-                    type="date"
-                    required
-                    value={cliBirthDate}
-                    onChange={(e) => setCliBirthDate(e.target.value)}
+                    type="text"
+                    value={cliFirstName}
+                    onChange={(e) => setCliFirstName(e.target.value)}
+                    placeholder="Seu nome"
                     className="w-full min-h-[46px] pl-9 pr-3 rounded-2xl bg-slate-500/10 border app-border text-sm text-body focus:outline-none focus:ring-2 focus:ring-[#02AAFE]"
                   />
                 </div>
               </div>
+              <div>
+                <label className="block text-xs font-bold subtitle-green mb-1">Sobrenome</label>
+                <input
+                  type="text"
+                  value={cliLastName}
+                  onChange={(e) => setCliLastName(e.target.value)}
+                  placeholder="Seu sobrenome"
+                  className="w-full min-h-[46px] px-4 rounded-2xl bg-slate-500/10 border app-border text-sm text-body focus:outline-none focus:ring-2 focus:ring-[#02AAFE]"
+                />
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
                 <label className="block text-xs font-bold subtitle-green mb-1">Telefone / WhatsApp</label>
                 <div className="relative">
                   <Phone className="w-4 h-4 text-quiet absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
                   <input
                     type="tel"
-                    required
                     value={cliPhone}
                     onChange={(e) => setCliPhone(e.target.value)}
                     placeholder="11999999999"
@@ -358,24 +461,23 @@ export function AuthModal({
                   />
                 </div>
               </div>
+              <div>
+                <label className="block text-xs font-bold subtitle-green mb-1">Data de nascimento</label>
+                <div className="relative">
+                  <Calendar className="w-4 h-4 text-quiet absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                  <input
+                    type="date"
+                    value={cliBirthDate}
+                    onChange={(e) => setCliBirthDate(e.target.value)}
+                    className="w-full min-h-[46px] pl-9 pr-3 rounded-2xl bg-slate-500/10 border app-border text-sm text-body focus:outline-none focus:ring-2 focus:ring-[#02AAFE]"
+                  />
+                </div>
+              </div>
             </div>
 
-            <div>
-              <label className="block text-xs font-bold subtitle-green mb-1">Endereço</label>
-              <AddressAutocompleteInput
-                required
-                value={cliAddress}
-                onChange={(val) => {
-                  setCliAddress(val);
-                  setCliPlaceId(undefined);
-                }}
-                onPlacePicked={(data) => {
-                  setCliAddress(data.formattedAddress);
-                  setCliPlaceId(data.placeId);
-                }}
-                placeholder="Rua, número, bairro, cidade"
-              />
-            </div>
+            <p className="text-[11px] text-quiet leading-relaxed">
+              Seus endereços de atendimento poderão ser cadastrados e salvos direto na hora de agendar.
+            </p>
 
             <button
               type="submit"
@@ -388,14 +490,71 @@ export function AuthModal({
           </form>
         ) : (
           <div className="space-y-4">
-            <form onSubmit={handleEmailAuth} className="space-y-3.5">
+            <form onSubmit={handleEmailAuth} noValidate className="space-y-3.5">
+              {emailAction === 'signup' && (
+                <>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                      <label className="block text-xs font-bold subtitle-green mb-1">Nome</label>
+                      <div className="relative">
+                        <UserIcon className="w-4 h-4 text-quiet absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                        <input
+                          type="text"
+                          value={firstName}
+                          onChange={(e) => setFirstName(e.target.value)}
+                          placeholder="Seu nome"
+                          className="w-full min-h-[46px] pl-9 pr-3 rounded-2xl bg-slate-500/10 border app-border text-sm text-body focus:outline-none focus:ring-2 focus:ring-[#02AAFE]"
+                        />
+                      </div>
+                    </div>
+                    <div>
+                      <label className="block text-xs font-bold subtitle-green mb-1">Sobrenome</label>
+                      <input
+                        type="text"
+                        value={lastName}
+                        onChange={(e) => setLastName(e.target.value)}
+                        placeholder="Seu sobrenome"
+                        className="w-full min-h-[46px] px-4 rounded-2xl bg-slate-500/10 border app-border text-sm text-body focus:outline-none focus:ring-2 focus:ring-[#02AAFE]"
+                      />
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                      <label className="block text-xs font-bold subtitle-green mb-1">Telefone / WhatsApp</label>
+                      <div className="relative">
+                        <Phone className="w-4 h-4 text-quiet absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                        <input
+                          type="tel"
+                          value={signupPhone}
+                          onChange={(e) => setSignupPhone(e.target.value)}
+                          placeholder="11999999999"
+                          className="w-full min-h-[46px] pl-9 pr-3 rounded-2xl bg-slate-500/10 border app-border text-sm text-body focus:outline-none focus:ring-2 focus:ring-[#02AAFE]"
+                        />
+                      </div>
+                    </div>
+                    <div>
+                      <label className="block text-xs font-bold subtitle-green mb-1">Data de nascimento</label>
+                      <div className="relative">
+                        <Calendar className="w-4 h-4 text-quiet absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                        <input
+                          type="date"
+                          value={signupBirthDate}
+                          onChange={(e) => setSignupBirthDate(e.target.value)}
+                          className="w-full min-h-[46px] pl-9 pr-3 rounded-2xl bg-slate-500/10 border app-border text-sm text-body focus:outline-none focus:ring-2 focus:ring-[#02AAFE]"
+                        />
+                      </div>
+                    </div>
+                  </div>
+                </>
+              )}
+
               <div>
                 <label className="block text-xs font-bold text-subtle mb-1">E-mail</label>
                 <div className="relative">
                   <Mail className="w-4 h-4 text-quiet absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
                   <input
                     type="email"
-                    required
                     autoComplete="email"
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
@@ -411,7 +570,6 @@ export function AuthModal({
                   <Lock className="w-4 h-4 text-quiet absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
                   <input
                     type={showPassword ? 'text' : 'password'}
-                    required
                     autoComplete={emailAction === 'login' ? 'current-password' : 'new-password'}
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
@@ -494,6 +652,7 @@ export function AuthModal({
                     onClick={() => {
                       setEmailAction('signup');
                       setError('');
+                      setInfo('');
                     }}
                     className="font-bold title-cyan hover:underline"
                   >
@@ -508,6 +667,7 @@ export function AuthModal({
                     onClick={() => {
                       setEmailAction('login');
                       setError('');
+                      setInfo('');
                     }}
                     className="font-bold title-cyan hover:underline"
                   >

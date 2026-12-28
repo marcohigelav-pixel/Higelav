@@ -22,6 +22,7 @@ import {
   ClientRecord,
   CompanyProfile,
   PaymentMethod,
+  SavedAddress,
   ServiceItem,
   ThemeMode,
   WorkSchedule,
@@ -43,6 +44,38 @@ function tsToIso(value: unknown): string {
   if (value instanceof Timestamp) return value.toDate().toISOString();
   if (typeof value === 'string') return value;
   return new Date().toISOString();
+}
+
+function parseSavedAddresses(raw: unknown): SavedAddress[] {
+  if (!Array.isArray(raw)) return [];
+  return raw
+    .filter((item): item is Record<string, unknown> => Boolean(item && typeof item === 'object'))
+    .map((item, idx) => ({
+      id: typeof item.id === 'string' && item.id ? item.id : `addr_${idx}`,
+      label: typeof item.label === 'string' && item.label.trim() ? item.label.trim().slice(0, 40) : 'Endereço salvo',
+      address: typeof item.address === 'string' ? item.address.trim().slice(0, 240) : '',
+      ...(typeof item.placeId === 'string' && item.placeId ? { placeId: item.placeId.slice(0, 256) } : {}),
+    }))
+    .filter((item) => item.address.length > 0)
+    .slice(0, 20);
+}
+
+function sanitizeSavedAddressesForWrite(list?: SavedAddress[]): SavedAddress[] {
+  if (!Array.isArray(list)) return [];
+  return list
+    .map((item, idx) => {
+      const address = item.address.trim().slice(0, 240);
+      const label = (item.label || 'Endereço salvo').trim().slice(0, 40);
+      const clean: SavedAddress = {
+        id: (item.id || `addr_${idx}`).slice(0, 64),
+        label: label || 'Endereço salvo',
+        address,
+      };
+      if (item.placeId) clean.placeId = item.placeId.slice(0, 256);
+      return clean;
+    })
+    .filter((item) => item.address.length > 0)
+    .slice(0, 20);
 }
 
 /**
@@ -520,6 +553,7 @@ export async function fetchAdminPrivateData(adminUid: string): Promise<{
       phone: String(c.phone || ''),
       address: String(c.address || ''),
       placeId: typeof c.placeId === 'string' && c.placeId ? c.placeId : undefined,
+      savedAddresses: parseSavedAddresses(c.savedAddresses),
       createdAt: tsToIso(c.createdAt),
     };
   });
@@ -597,6 +631,7 @@ export async function fetchClientPrivateData(uid: string): Promise<{
       phone: String(c.phone || ''),
       address: String(c.address || ''),
       placeId: typeof c.placeId === 'string' && c.placeId ? c.placeId : undefined,
+      savedAddresses: parseSavedAddresses(c.savedAddresses),
       createdAt: tsToIso(c.createdAt),
     };
   }
@@ -644,6 +679,7 @@ export async function createClientWithPhoneGuard(
   if (digits.length < 10 || digits.length > 15) {
     throw new Error('Informe um telefone/WhatsApp válido entre 10 e 15 dígitos (com DDD).');
   }
+  const cleanAddresses = sanitizeSavedAddressesForWrite(client.savedAddresses);
   const batch = writeBatch(db);
   batch.set(doc(db, 'clients', client.id), {
     uid: ownerUid,
@@ -652,6 +688,7 @@ export async function createClientWithPhoneGuard(
     phone: digits,
     address: client.address.trim().slice(0, 240),
     ...(client.placeId ? { placeId: client.placeId.slice(0, 256) } : {}),
+    ...(cleanAddresses.length > 0 ? { savedAddresses: cleanAddresses } : {}),
     ...(email ? { email: email.trim().slice(0, 160) } : {}),
     createdAt: serverTimestamp(),
   });
@@ -671,6 +708,7 @@ export async function updateClientDoc(client: ClientRecord): Promise<void> {
   if (digits.length < 10 || digits.length > 15) {
     throw new Error('Informe um telefone/WhatsApp válido entre 10 e 15 dígitos (com DDD).');
   }
+  const cleanAddresses = sanitizeSavedAddressesForWrite(client.savedAddresses);
   try {
     await updateDoc(doc(db, 'clients', client.id), {
       name: client.name.trim().slice(0, 120),
@@ -678,10 +716,31 @@ export async function updateClientDoc(client: ClientRecord): Promise<void> {
       phone: digits,
       address: client.address.trim().slice(0, 240),
       ...(client.placeId ? { placeId: client.placeId.slice(0, 256) } : {}),
+      ...(cleanAddresses.length > 0 ? { savedAddresses: cleanAddresses } : {}),
       updatedAt: serverTimestamp(),
     });
   } catch (e) {
     handleFirestoreError(e, OperationType.UPDATE, `clients/${client.id}`);
+  }
+}
+
+export async function saveClientAddressesDoc(
+  clientId: string,
+  savedAddresses: SavedAddress[],
+  primaryAddress?: string
+): Promise<void> {
+  const cleanAddresses = sanitizeSavedAddressesForWrite(savedAddresses);
+  const payload: Record<string, unknown> = {
+    savedAddresses: cleanAddresses,
+    updatedAt: serverTimestamp(),
+  };
+  if (typeof primaryAddress === 'string' && primaryAddress.trim()) {
+    payload.address = primaryAddress.trim().slice(0, 240);
+  }
+  try {
+    await updateDoc(doc(db, 'clients', clientId), payload);
+  } catch (e) {
+    handleFirestoreError(e, OperationType.UPDATE, `clients/${clientId}`);
   }
 }
 
@@ -694,6 +753,7 @@ export async function createAppointmentAtomic(
 
   if (newClient) {
     const digits = normalizePhone(newClient.phone);
+    const cleanAddresses = sanitizeSavedAddressesForWrite(newClient.savedAddresses);
     batch.set(doc(db, 'clients', newClient.id), {
       uid: newClient.id,
       name: newClient.name.slice(0, 120),
@@ -701,6 +761,7 @@ export async function createAppointmentAtomic(
       phone: digits,
       address: newClient.address.slice(0, 240),
       ...(newClient.placeId ? { placeId: newClient.placeId.slice(0, 256) } : {}),
+      ...(cleanAddresses.length > 0 ? { savedAddresses: cleanAddresses } : {}),
       createdAt: serverTimestamp(),
     });
     batch.set(doc(db, 'phoneIndex', digits), {

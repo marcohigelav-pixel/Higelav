@@ -56,6 +56,13 @@ export interface ServiceItem {
   active: boolean;
 }
 
+export interface SavedAddress {
+  id: string;
+  label: string;
+  address: string;
+  placeId?: string;
+}
+
 export interface ClientRecord {
   id: string;
   name: string;
@@ -63,6 +70,7 @@ export interface ClientRecord {
   phone: string; // Normalized digits for uniqueness check
   address: string;
   placeId?: string;
+  savedAddresses?: SavedAddress[];
   createdAt: string;
 }
 

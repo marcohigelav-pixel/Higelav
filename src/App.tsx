@@ -24,6 +24,7 @@ import {
   ClientRecord,
   CompanyProfile,
   PaymentMethod,
+  SavedAddress,
   ServiceItem,
   ThemeMode,
   UserRole,
@@ -50,6 +51,7 @@ import {
   fetchPublicAppData,
   saveAdminProfileDoc,
   saveBulletinDoc,
+  saveClientAddressesDoc,
   savePaymentMethodDoc,
   saveProfileAndTheme,
   saveServiceDoc,
@@ -67,7 +69,7 @@ import { AdminServicesView } from './components/AdminServicesView';
 import { AdminClientsView } from './components/AdminClientsView';
 import { AdminFinanceView } from './components/AdminFinanceView';
 import { AdminSettingsView } from './components/AdminSettingsView';
-import { AuthModal } from './components/AuthModal';
+import { AuthModal, SignupProfileDraft } from './components/AuthModal';
 import { BookingModal } from './components/BookingModal';
 import { OfflineIndicator } from './components/OfflineIndicator';
 
@@ -134,6 +136,7 @@ export default function App() {
   const [preselectedDate, setPreselectedDate] = useState<string | undefined>(undefined);
   const [preselectedClientId, setPreselectedClientId] = useState<string | undefined>(undefined);
   const pendingBookingRef = useRef(false);
+  const pendingSignupProfileRef = useRef<SignupProfileDraft | null>(null);
   const hasAutoNavigatedAdminRef = useRef(false);
   const seedCheckedRef = useRef(false);
   const publicLoadedRef = useRef(false);
@@ -277,13 +280,55 @@ export default function App() {
         if (!active) return;
         publicLoadedRef.current = true;
         if (!priv.client) {
-          setNeedsClientProfile({
-            uid: user.uid,
-            email: user.email || '',
-            displayName: user.displayName || '',
-          });
-          setAuthOpen(true);
+          const draft = pendingSignupProfileRef.current;
+          if (draft && draft.firstName && draft.phone && draft.birthDate) {
+            pendingSignupProfileRef.current = null;
+            const newClient: ClientRecord = {
+              id: user.uid,
+              name: `${draft.firstName} ${draft.lastName}`.trim(),
+              birthDate: draft.birthDate,
+              phone: draft.phone,
+              address: '',
+              savedAddresses: [],
+              createdAt: new Date().toISOString(),
+            };
+            try {
+              await createClientWithPhoneGuard(newClient, user.uid, user.email || '');
+              if (!active) return;
+              setNeedsClientProfile(null);
+              setCurrentClient(newClient);
+              setAuthOpen(false);
+              if (pendingBookingRef.current) {
+                pendingBookingRef.current = false;
+                setBookingOpen(true);
+              }
+              notify('Conta criada com sucesso!');
+            } catch (saveErr) {
+              console.error('Auto client profile save failed:', saveErr);
+              setNeedsClientProfile({
+                uid: user.uid,
+                email: user.email || '',
+                displayName: newClient.name,
+              });
+              setAuthOpen(true);
+              notify(
+                formatUserFriendlyError(
+                  saveErr,
+                  'Este telefone já está em uso ou precisa ser revisado.'
+                ),
+                'err'
+              );
+            }
+          } else {
+            setNeedsClientProfile({
+              uid: user.uid,
+              email: user.email || '',
+              displayName: user.displayName || '',
+            });
+            setAuthOpen(true);
+          }
         } else {
+          pendingSignupProfileRef.current = null;
           setNeedsClientProfile(null);
           setCurrentClient(priv.client);
           setAuthOpen(false);
@@ -526,6 +571,35 @@ export default function App() {
     notify('Cliente salvo no banco de dados.');
   };
 
+  const handleSaveClientAddresses = async (
+    clientId: string,
+    savedAddresses: SavedAddress[],
+    primaryAddress?: string
+  ) => {
+    await saveClientAddressesDoc(clientId, savedAddresses, primaryAddress);
+    setState((prev) => ({
+      ...prev,
+      clients: prev.clients.map((c) =>
+        c.id === clientId
+          ? {
+              ...c,
+              savedAddresses,
+              ...(primaryAddress ? { address: primaryAddress } : {}),
+            }
+          : c
+      ),
+    }));
+    setCurrentClient((prev) =>
+      prev && prev.id === clientId
+        ? {
+            ...prev,
+            savedAddresses,
+            ...(primaryAddress ? { address: primaryAddress } : {}),
+          }
+        : prev
+    );
+  };
+
   const handleLogout = async () => {
     await logoutFirebase();
     setRole('visitor');
@@ -687,6 +761,7 @@ export default function App() {
                 services={state.services}
                 schedule={state.schedule}
                 appointments={state.appointments}
+                clients={state.clients}
                 role={role}
                 onRequestBook={openBookingFlow}
                 onOpenAgenda={(date) => {
@@ -705,6 +780,7 @@ export default function App() {
                 selectedDate={agendaDate}
                 onSelectDate={setAgendaDate}
                 appointments={state.appointments}
+                clients={state.clients}
                 schedule={state.schedule}
                 defaultServiceDuration={defaultServiceDuration}
                 companyAddress={state.profile.address}
@@ -826,7 +902,7 @@ export default function App() {
         className="md:hidden fixed bottom-0 left-0 right-0 z-40 border-t app-border backdrop-blur-md bg-[var(--bg-canvas)]/95 pb-safe"
       >
         {role === 'admin' ? (
-          <div className="grid grid-cols-5 h-16 items-center">
+          <div className="grid grid-cols-6 h-16 items-center">
             <button
               type="button"
               onClick={() => setActiveTab('inicio')}
@@ -835,7 +911,19 @@ export default function App() {
               }`}
             >
               <Home className="w-5 h-5" />
-              <span className="text-[10px] font-bold">Início</span>
+              <span className="text-[9px] sm:text-[10px] font-bold whitespace-nowrap">Início</span>
+            </button>
+            <button
+              type="button"
+              onClick={goToTodayShortcut}
+              className={`min-h-[48px] flex flex-col items-center justify-center gap-0.5 ${
+                activeTab === 'agenda' && agendaMode === 'hoje' && agendaDate === getTodayISO()
+                  ? 'title-cyan'
+                  : 'text-quiet'
+              }`}
+            >
+              <CalendarCheck className="w-5 h-5" />
+              <span className="text-[9px] sm:text-[10px] font-bold whitespace-nowrap">Hoje</span>
             </button>
             <button
               type="button"
@@ -844,11 +932,13 @@ export default function App() {
                 setActiveTab('agenda');
               }}
               className={`min-h-[48px] flex flex-col items-center justify-center gap-0.5 ${
-                activeTab === 'agenda' ? 'title-cyan' : 'text-quiet'
+                activeTab === 'agenda' && !(agendaMode === 'hoje' && agendaDate === getTodayISO())
+                  ? 'title-cyan'
+                  : 'text-quiet'
               }`}
             >
               <CalendarDays className="w-5 h-5" />
-              <span className="text-[10px] font-bold">Agenda</span>
+              <span className="text-[9px] sm:text-[10px] font-bold whitespace-nowrap">Agenda</span>
             </button>
             <button
               type="button"
@@ -858,7 +948,7 @@ export default function App() {
               }`}
             >
               <Users className="w-5 h-5" />
-              <span className="text-[10px] font-bold">Clientes</span>
+              <span className="text-[9px] sm:text-[10px] font-bold whitespace-nowrap">Clientes</span>
             </button>
             <button
               type="button"
@@ -868,7 +958,7 @@ export default function App() {
               }`}
             >
               <DollarSign className="w-5 h-5" />
-              <span className="text-[10px] font-bold">Financeiro</span>
+              <span className="text-[9px] sm:text-[10px] font-bold whitespace-nowrap">Caixa</span>
             </button>
             <button
               type="button"
@@ -878,7 +968,7 @@ export default function App() {
               }`}
             >
               <Settings className="w-5 h-5" />
-              <span className="text-[10px] font-bold">Ajustes</span>
+              <span className="text-[9px] sm:text-[10px] font-bold whitespace-nowrap">Ajustes</span>
             </button>
           </div>
         ) : (
@@ -957,6 +1047,10 @@ export default function App() {
             setUnverifiedAdminUser(null);
             setAuthRefreshKey((k) => k + 1);
           }}
+          onPrepareSignupProfile={(draft) => {
+            pendingSignupProfileRef.current =
+              draft.firstName && draft.phone && draft.birthDate ? draft : null;
+          }}
           onCompleteClientProfile={handleCompleteClientProfile}
         />
       )}
@@ -983,6 +1077,7 @@ export default function App() {
           companyProfile={state.profile}
           onConfirmBooking={handleConfirmBooking}
           onUpdateBooking={handleUpdateBooking}
+          onSaveClientAddresses={handleSaveClientAddresses}
         />
       )}
       <OfflineIndicator />

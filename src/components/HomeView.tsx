@@ -14,6 +14,7 @@ import {
 import {
   AppointmentRecord,
   BulletinPost,
+  ClientRecord,
   CompanyProfile,
   ServiceItem,
   UserRole,
@@ -35,6 +36,7 @@ import {
 } from '../utils/format';
 import { AvatarImg } from './AvatarImg';
 import { PWAInstallButton } from './PWAInstallButton';
+import { BirthdayBoard } from './BirthdayBoard';
 
 interface HomeViewProps {
   profile: CompanyProfile;
@@ -42,6 +44,7 @@ interface HomeViewProps {
   services: ServiceItem[];
   schedule: WorkSchedule;
   appointments: AppointmentRecord[];
+  clients?: ClientRecord[];
   role: UserRole;
   onRequestBook: (serviceId?: string, date?: string) => void;
   onOpenAgenda: (date?: string) => void;
@@ -53,6 +56,7 @@ export function HomeView({
   services,
   schedule,
   appointments,
+  clients = [],
   role,
   onRequestBook,
   onOpenAgenda,
@@ -211,6 +215,15 @@ export function HomeView({
           </div>
         </div>
       </section>
+
+      {/* Mural de Aniversariantes (EXCLUSIVO PARA ADMIN) */}
+      {role === 'admin' && (
+        <BirthdayBoard
+          clients={clients}
+          ownerName={profile.ownerName}
+          companyName={profile.companyName}
+        />
+      )}
 
       {/* Mural de Informação */}
       {sortedBulletins.length > 0 && (
