@@ -50,6 +50,7 @@ import {
   fetchAdminPrivateData,
   fetchClientPrivateData,
   fetchPublicAppData,
+  PublicAppData,
   saveAdminProfileDoc,
   saveBulletinDoc,
   saveClientAddressesDoc,
@@ -147,6 +148,7 @@ export default function App() {
   const hasAutoNavigatedAdminRef = useRef(false);
   const seedCheckedRef = useRef(false);
   const publicLoadedRef = useRef(false);
+  const publicDataRef = useRef<PublicAppData | null>(null);
 
   const [toast, setToast] = useState<{ message: string; type: 'ok' | 'err' } | null>(null);
   const toastTimerRef = useRef<number | null>(null);
@@ -186,6 +188,7 @@ export default function App() {
             const pub = await fetchPublicAppData();
             if (!active) return;
             publicLoadedRef.current = true;
+            publicDataRef.current = pub;
             setState((prev) => ({
               ...prev,
               theme: pub.theme,
@@ -219,18 +222,21 @@ export default function App() {
         setUnverifiedAdminUser(null);
         setCurrentClient(null);
         try {
-          // Run one-time seed/migration check at most once per browser session
-          if (!seedCheckedRef.current) {
-            seedCheckedRef.current = true;
-            await seedInitialCatalogIfEmpty();
-          }
-          // Skip publicSlots read for admin because admin already loads full appointments
           const [pub, priv] = await Promise.all([
-            fetchPublicAppData({ skipPublicSlots: true }),
+            publicDataRef.current
+              ? Promise.resolve(publicDataRef.current)
+              : fetchPublicAppData({ skipPublicSlots: true }),
             fetchAdminPrivateData(user.uid),
           ]);
           if (!active) return;
           publicLoadedRef.current = true;
+          publicDataRef.current = pub;
+          if (!seedCheckedRef.current && !pub.profileExists) {
+            seedCheckedRef.current = true;
+            await seedInitialCatalogIfEmpty(true);
+          } else {
+            seedCheckedRef.current = true;
+          }
           setState((prev) => ({
             ...prev,
             theme: pub.theme,
@@ -281,11 +287,12 @@ export default function App() {
       setRole('client');
       try {
         const [pub, priv] = await Promise.all([
-          fetchPublicAppData(),
+          publicDataRef.current ? Promise.resolve(publicDataRef.current) : fetchPublicAppData(),
           fetchClientPrivateData(user.uid),
         ]);
         if (!active) return;
         publicLoadedRef.current = true;
+        publicDataRef.current = pub;
         const isProfileComplete = (c: ClientRecord | null) =>
           Boolean(
             c &&

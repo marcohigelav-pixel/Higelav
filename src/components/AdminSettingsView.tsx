@@ -158,9 +158,10 @@ export function AdminSettingsView({
       if (typeof reader.result !== 'string') return;
       const img = new Image();
       img.onload = () => {
-        const maxLength = 240000;
-        let maxSide = field === 'bannerUrl' ? 960 : 480;
-        let quality = field === 'bannerUrl' ? 0.72 : 0.78;
+        const maxLength =
+          field === 'logoUrl' ? 65000 : field === 'ownerPhotoUrl' ? 85000 : 140000;
+        let maxSide = field === 'bannerUrl' ? 900 : field === 'ownerPhotoUrl' ? 400 : 320;
+        let quality = field === 'bannerUrl' ? 0.68 : 0.75;
         let compressed = '';
 
         for (let attempt = 0; attempt < 6; attempt++) {

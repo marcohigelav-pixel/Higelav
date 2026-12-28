@@ -33,6 +33,7 @@ import { getTodayISO, normalizePhone, normalizeText } from './format';
 
 export interface PublicAppData {
   profile: CompanyProfile;
+  profileExists: boolean;
   theme: ThemeMode;
   schedule: WorkSchedule;
   bulletins: BulletinPost[];
@@ -115,6 +116,7 @@ export async function fetchPublicAppData(options?: {
           }),
     ]);
 
+  const profileExists = Boolean(profileSnap && profileSnap.exists());
   let profile: CompanyProfile = defaults.profile;
   let theme: ThemeMode = defaults.theme;
   if (profileSnap && profileSnap.exists()) {
@@ -290,62 +292,32 @@ export async function fetchPublicAppData(options?: {
       })
     : [];
 
-  return { profile, theme, schedule, bulletins, services, paymentMethods, publicAppointments };
+  return {
+    profile,
+    profileExists,
+    theme,
+    schedule,
+    bulletins,
+    services,
+    paymentMethods,
+    publicAppointments,
+  };
 }
 
 /**
  * Seeds initial Higelav defaults ONCE (explicitly triggered by Admin when DB is empty).
  * Also migrates legacy saved company names ("Higiene e Lav" / "Hig e Lav") to "Higelav".
  */
-export async function seedInitialCatalogIfEmpty(): Promise<void> {
+export async function seedInitialCatalogIfEmpty(skipExistingCheck = false): Promise<void> {
   const defaults = createInitialState();
   const profileRef = doc(db, 'settings', 'profile');
-  const existing = await getDoc(profileRef).catch((e) =>
-    handleFirestoreError(e, OperationType.GET, 'settings/profile')
-  );
-  if (existing.exists()) {
-    const d = existing.data();
-    const patch: Record<string, unknown> = {};
-    const currentName = String(d.companyName || '').trim().toLowerCase();
-    if (currentName === 'higiene e lav' || currentName === 'hig e lav') {
-      patch.companyName = defaults.profile.companyName;
+  if (!skipExistingCheck) {
+    const existing = await getDoc(profileRef).catch((e) =>
+      handleFirestoreError(e, OperationType.GET, 'settings/profile')
+    );
+    if (existing.exists()) {
+      return;
     }
-    const currentOwner = String(d.ownerName || '').trim().toLowerCase();
-    if (!currentOwner || currentOwner === 'rafael mendes') {
-      patch.ownerName = defaults.profile.ownerName;
-    }
-    const currentTagline = String(d.tagline || '').trim();
-    if (!currentTagline || currentTagline.includes('Atendimento sob medida com orçamento claro')) {
-      patch.tagline = defaults.profile.tagline;
-    }
-    const currentStory = String(d.story || '').trim();
-    if (!currentStory || currentStory.includes('Há mais de 8 anos dedicados')) {
-      patch.story = defaults.profile.story;
-    }
-    const currentOwnerPhoto = String(d.ownerPhotoUrl || '').trim();
-    if (!currentOwnerPhoto || currentOwnerPhoto.includes('owner_portrait_')) {
-      patch.ownerPhotoUrl = defaults.profile.ownerPhotoUrl;
-    }
-    const currentBanner = String(d.bannerUrl || '').trim();
-    if (!currentBanner || currentBanner.includes('studio_banner_')) {
-      patch.bannerUrl = defaults.profile.bannerUrl;
-    }
-    const currentInsta = String(d.instagram || '').trim();
-    if (
-      !currentInsta ||
-      currentInsta === '@rafaelmendes.studio' ||
-      currentInsta === '@higieneelav' ||
-      currentInsta === '@higelav'
-    ) {
-      patch.instagram = defaults.profile.instagram;
-    }
-    if (Object.keys(patch).length > 0) {
-      patch.updatedAt = serverTimestamp();
-      await updateDoc(profileRef, patch).catch((e) =>
-        handleFirestoreError(e, OperationType.UPDATE, 'settings/profile')
-      );
-    }
-    return;
   }
 
   const batch = writeBatch(db);
