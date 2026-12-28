@@ -160,22 +160,22 @@ export function HomeView({
               </div>
             </div>
 
-            <div className="flex flex-wrap items-center gap-3 mt-2">
+            <div className="flex flex-wrap items-center gap-2.5 mt-2">
               <button
                 type="button"
                 onClick={() => onRequestBook()}
-                className="min-h-[48px] px-5 rounded-2xl bg-[#02AAFE] hover:bg-[#0296e0] text-white font-bold text-sm flex items-center gap-2 transition-colors whitespace-nowrap shadow-lg"
+                className="min-h-[40px] px-4 rounded-xl bg-[#02AAFE] hover:bg-[#0296e0] text-white font-bold text-xs sm:text-sm flex items-center gap-1.5 transition-colors whitespace-nowrap shadow-md"
               >
-                <CalendarDays className="w-4 h-4" />
+                <CalendarDays className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
                 {role === 'visitor' ? 'Entrar e Agendar' : 'Fazer Agendamento'}
               </button>
               <a
                 href={buildWhatsAppUrl(profile.whatsapp, waMessage)}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="min-h-[48px] px-5 rounded-2xl bg-[#22C55E] hover:bg-[#16A34A] text-white font-bold text-sm flex items-center gap-2 transition-colors whitespace-nowrap shadow-lg"
+                className="min-h-[40px] px-4 rounded-xl bg-[#22C55E] hover:bg-[#16A34A] text-white font-bold text-xs sm:text-sm flex items-center gap-1.5 transition-colors whitespace-nowrap shadow-md"
               >
-                <MessageCircle className="w-4 h-4" />
+                <MessageCircle className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
                 Falar no WhatsApp
               </a>
               <PWAInstallButton />
@@ -214,15 +214,15 @@ export function HomeView({
                 <span className="leading-snug">{profile.address}</span>
               </div>
             )}
-            <div className="flex flex-wrap items-center gap-3 pt-1">
+            <div className="flex flex-wrap items-center gap-2.5 pt-1">
               {profile.instagram && (
                 <a
                   href={buildInstagramUrl(profile.instagram)}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="min-h-[44px] px-3.5 rounded-2xl bg-slate-500/10 hover:bg-slate-500/20 text-body text-xs font-bold flex items-center gap-2 transition-colors"
+                  className="min-h-[36px] px-3 rounded-xl bg-slate-500/10 hover:bg-slate-500/20 text-body text-xs font-bold flex items-center gap-1.5 transition-colors"
                 >
-                  <Instagram className="w-4 h-4 title-cyan" />
+                  <Instagram className="w-3.5 h-3.5 title-cyan" />
                   {profile.instagram}
                 </a>
               )}
@@ -230,9 +230,9 @@ export function HomeView({
                 href={buildWhatsAppUrl(profile.whatsapp, waMessage)}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="min-h-[44px] px-3.5 rounded-2xl bg-slate-500/10 hover:bg-slate-500/20 text-body text-xs font-bold flex items-center gap-2 transition-colors"
+                className="min-h-[36px] px-3 rounded-xl bg-slate-500/10 hover:bg-slate-500/20 text-body text-xs font-bold flex items-center gap-1.5 transition-colors"
               >
-                <MessageCircle className="w-4 h-4 subtitle-green" />
+                <MessageCircle className="w-3.5 h-3.5 subtitle-green" />
                 Mensagem direta
               </a>
             </div>
@@ -332,10 +332,10 @@ export function HomeView({
                 <button
                   type="button"
                   onClick={() => onRequestBook(srv.id)}
-                  className="min-h-[44px] px-4 rounded-2xl bg-[#02AAFE] hover:bg-[#0296e0] text-white font-bold text-sm flex items-center gap-1.5 transition-colors whitespace-nowrap"
+                  className="min-h-[38px] px-3.5 rounded-xl bg-[#02AAFE] hover:bg-[#0296e0] text-white font-bold text-xs sm:text-sm flex items-center gap-1.5 transition-colors whitespace-nowrap"
                 >
                   Agendar
-                  <ArrowRight className="w-4 h-4" />
+                  <ArrowRight className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
                 </button>
               </div>
             </div>
@@ -353,14 +353,14 @@ export function HomeView({
               {formatMonthName(calendarMonthDate.getMonth())} de {calendarMonthDate.getFullYear()} · toque em um dia disponível para agendar
             </p>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-1.5">
             <button
               type="button"
               onClick={() => shiftCalendarMonth(-1)}
-              className="min-w-[42px] min-h-[42px] rounded-2xl app-surface flex items-center justify-center hover:opacity-80"
+              className="min-w-[36px] min-h-[36px] rounded-xl app-surface flex items-center justify-center hover:opacity-80"
               aria-label="Mês anterior"
             >
-              <ChevronLeft className="w-5 h-5" />
+              <ChevronLeft className="w-4 h-4" />
             </button>
             <button
               type="button"
@@ -368,17 +368,17 @@ export function HomeView({
                 setCalendarMonthDate(parseISODate(todayISO));
                 setSelectedPreviewDate(todayISO);
               }}
-              className="min-h-[42px] px-3.5 rounded-2xl app-surface text-xs font-bold text-body hover:opacity-80 whitespace-nowrap"
+              className="min-h-[36px] px-3 rounded-xl app-surface text-xs font-bold text-body hover:opacity-80 whitespace-nowrap"
             >
               Mês atual
             </button>
             <button
               type="button"
               onClick={() => shiftCalendarMonth(1)}
-              className="min-w-[42px] min-h-[42px] rounded-2xl app-surface flex items-center justify-center hover:opacity-80"
+              className="min-w-[36px] min-h-[36px] rounded-xl app-surface flex items-center justify-center hover:opacity-80"
               aria-label="Próximo mês"
             >
-              <ChevronRight className="w-5 h-5" />
+              <ChevronRight className="w-4 h-4" />
             </button>
           </div>
         </div>
@@ -493,13 +493,13 @@ export function HomeView({
                     <ArrowRight className="w-3.5 h-3.5" />
                   </button>
                 </div>
-                <div className="flex flex-wrap gap-2">
+                <div className="flex flex-wrap gap-1.5">
                   {previewSlots.slice(0, 14).map((slot) => (
                     <button
                       key={slot.startTime}
                       type="button"
                       onClick={() => onRequestBook(undefined, selectedPreviewDate)}
-                      className="min-h-[42px] px-3.5 rounded-xl bg-slate-500/10 hover:bg-[#02AAFE]/20 border app-border text-sm font-bold text-body tabular transition-colors"
+                      className="min-h-[36px] px-3 rounded-xl bg-slate-500/10 hover:bg-[#02AAFE]/20 border app-border text-xs sm:text-sm font-bold text-body tabular transition-colors"
                     >
                       {slot.startTime}
                     </button>
@@ -508,7 +508,7 @@ export function HomeView({
                     <button
                       type="button"
                       onClick={() => onOpenAgenda(selectedPreviewDate)}
-                      className="min-h-[42px] px-3.5 rounded-xl text-xs font-bold title-cyan"
+                      className="min-h-[36px] px-3 rounded-xl text-xs font-bold title-cyan"
                     >
                       +{previewSlots.length - 14} horários
                     </button>
