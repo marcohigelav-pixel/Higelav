@@ -1,7 +1,7 @@
 import jsPDF from 'jspdf';
 import autoTable from 'jspdf-autotable';
 import { AppointmentRecord, CompanyProfile } from '../types';
-import { formatCurrency, formatDateBR } from './format';
+import { formatCurrency, formatDateBR, formatDateTimeBR } from './format';
 
 async function loadImageAsDataUrl(src: string): Promise<string | null> {
   if (!src) return null;
@@ -82,7 +82,7 @@ export async function generateFinancialPdf(params: PdfReportParams): Promise<voi
 
   doc.setTextColor(220, 226, 232);
   doc.setFontSize(9);
-  const emittedText = `Emitido em ${new Date().toLocaleDateString('pt-BR')} às ${new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}`;
+  const emittedText = `Emitido em ${formatDateTimeBR(new Date())}`;
   doc.text(emittedText, pageWidth - margin, 15, { align: 'right' });
   doc.text(`Período: ${formatDateBR(startDate)} até ${formatDateBR(endDate)}`, pageWidth - margin, 22, { align: 'right' });
   doc.text(`Filtro: ${clientLabel}`, pageWidth - margin, 28, { align: 'right' });

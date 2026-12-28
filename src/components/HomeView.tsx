@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   MessageCircle,
   Instagram,
@@ -24,12 +24,14 @@ import {
   buildInstagramUrl,
   buildWhatsAppUrl,
   computeAvailableSlots,
+  formatBrazilCurrentLabel,
   formatCurrency,
   formatDateBR,
   formatDuration,
   formatMonthName,
   formatWeekdayShort,
-  getTodayISO,
+  getBrazilGreeting,
+  getBrazilNowParts,
   isWorkingDay,
   parseISODate,
   toISODate,
@@ -62,7 +64,16 @@ export function HomeView({
   onOpenAgenda,
 }: HomeViewProps) {
   const activeServices = useMemo(() => services.filter((s) => s.active), [services]);
-  const todayISO = getTodayISO();
+  const [now, setNow] = useState<Date>(() => new Date());
+
+  useEffect(() => {
+    const timer = window.setInterval(() => setNow(new Date()), 15000);
+    return () => window.clearInterval(timer);
+  }, []);
+
+  const todayISO = getBrazilNowParts(now).isoDate;
+  const greetingText = getBrazilGreeting(now);
+  const currentBrazilLabel = formatBrazilCurrentLabel(now);
   const [selectedPreviewDate, setSelectedPreviewDate] = useState(todayISO);
   const [calendarMonthDate, setCalendarMonthDate] = useState(() => parseISODate(todayISO));
 
@@ -106,8 +117,21 @@ export function HomeView({
 
   return (
     <div className="space-y-8 sm:space-y-10 pb-8">
-      {/* Hero Split: Banner + Company & Owner Profile */}
-      <section className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
+      <div className="space-y-3">
+        {/* Discreet Brazil date & time greeting */}
+        <div className="relative z-10 flex flex-wrap items-center justify-between gap-2 px-1 text-xs sm:text-sm text-subtle">
+          <p className="inline-flex items-center gap-2">
+            <Clock className="w-3.5 h-3.5 title-cyan shrink-0" />
+            <span>
+              <strong className="font-semibold text-body">{greetingText}</strong>
+              <span className="mx-1.5 text-quiet">·</span>
+              <span className="tabular">{currentBrazilLabel}</span>
+            </span>
+          </p>
+        </div>
+
+        {/* Hero Split: Banner + Company & Owner Profile */}
+        <section className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
         <div className="lg:col-span-7 relative rounded-3xl overflow-hidden app-surface min-h-[280px] sm:min-h-[360px]">
           <AvatarImg
             src={profile.bannerUrl}
@@ -214,7 +238,8 @@ export function HomeView({
             </div>
           </div>
         </div>
-      </section>
+        </section>
+      </div>
 
       {/* Mural de Aniversariantes (EXCLUSIVO PARA ADMIN) */}
       {role === 'admin' && (

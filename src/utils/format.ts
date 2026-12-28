@@ -69,9 +69,91 @@ export function buildWazeUrl(destination: string): string {
   return `https://www.waze.com/ul?${params.toString()}`;
 }
 
+export const BRAZIL_TIMEZONE = 'America/Sao_Paulo';
+
+export interface BrazilNowParts {
+  year: number;
+  month: number;
+  day: number;
+  hour: number;
+  minute: number;
+  second: number;
+  isoDate: string;
+  timeHHMM: string;
+  totalMinutes: number;
+}
+
+export function getBrazilNowParts(date: Date = new Date()): BrazilNowParts {
+  const parts = new Intl.DateTimeFormat('en-CA', {
+    timeZone: BRAZIL_TIMEZONE,
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+    second: '2-digit',
+    hourCycle: 'h23',
+  }).formatToParts(date);
+
+  const pick = (type: Intl.DateTimeFormatPartTypes) =>
+    Number(parts.find((p) => p.type === type)?.value || 0);
+
+  const year = pick('year');
+  const month = pick('month');
+  const day = pick('day');
+  const rawHour = pick('hour');
+  const hour = rawHour === 24 ? 0 : rawHour;
+  const minute = pick('minute');
+  const second = pick('second');
+
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return {
+    year,
+    month,
+    day,
+    hour,
+    minute,
+    second,
+    isoDate: `${year}-${pad(month)}-${pad(day)}`,
+    timeHHMM: `${pad(hour)}:${pad(minute)}`,
+    totalMinutes: hour * 60 + minute,
+  };
+}
+
+export function getBrazilGreeting(date: Date = new Date()): string {
+  const { hour } = getBrazilNowParts(date);
+  if (hour >= 5 && hour < 12) return 'Bom dia';
+  if (hour >= 12 && hour < 18) return 'Boa tarde';
+  return 'Boa noite';
+}
+
+export function formatTimeBR(date: Date = new Date()): string {
+  return getBrazilNowParts(date).timeHHMM;
+}
+
+export function formatDateBRFromDate(date: Date = new Date()): string {
+  const { year, month, day } = getBrazilNowParts(date);
+  return `${String(day).padStart(2, '0')}/${String(month).padStart(2, '0')}/${year}`;
+}
+
+export function formatDateTimeBR(value: Date | string): string {
+  const date = typeof value === 'string' ? new Date(value) : value;
+  if (Number.isNaN(date.getTime())) return '—';
+  return `${formatDateBRFromDate(date)} às ${formatTimeBR(date)}`;
+}
+
+export function formatBrazilCurrentLabel(date: Date = new Date()): string {
+  const parts = getBrazilNowParts(date);
+  const noonUtc = new Date(Date.UTC(parts.year, parts.month - 1, parts.day, 12, 0, 0));
+  const weekday = noonUtc.toLocaleDateString('pt-BR', {
+    weekday: 'long',
+    timeZone: BRAZIL_TIMEZONE,
+  });
+  return `${weekday}, ${formatDateBRFromDate(date)} · ${parts.timeHHMM}`;
+}
+
 export function getTodayISO(): string {
-  const now = new Date();
-  return toISODate(now);
+  return getBrazilNowParts().isoDate;
 }
 
 export function toISODate(date: Date): string {
@@ -94,12 +176,16 @@ export function formatDateBR(iso: string): string {
 }
 
 export function formatDateLongBR(iso: string): string {
-  const d = parseISODate(iso);
-  return d.toLocaleDateString('pt-BR', {
+  if (!iso) return '—';
+  const [y, m, d] = iso.split('-').map(Number);
+  if (!y || !m || !d) return iso;
+  const noonUtc = new Date(Date.UTC(y, m - 1, d, 12, 0, 0));
+  return noonUtc.toLocaleDateString('pt-BR', {
     weekday: 'long',
     day: '2-digit',
     month: 'long',
     year: 'numeric',
+    timeZone: BRAZIL_TIMEZONE,
   });
 }
 
@@ -210,9 +296,9 @@ export function computeAvailableSlots(
       end: timeToMinutes(a.endTime),
     }));
 
-  const now = new Date();
-  const isToday = dateISO === toISODate(now);
-  const currentMinutes = now.getHours() * 60 + now.getMinutes();
+  const nowBR = getBrazilNowParts();
+  const isToday = dateISO === nowBR.isoDate;
+  const currentMinutes = nowBR.totalMinutes;
 
   const slots: AvailableSlot[] = [];
 
