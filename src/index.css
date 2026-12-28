@@ -132,3 +132,232 @@
   background: rgba(148, 163, 184, 0.35);
   border-radius: 9999px;
 }
+
+/* =========================================================
+   Subtle Tactile Button System
+   Clean, low-profile buttons preserving natural app colors
+   with minimal highlight and gentle click feedback.
+   ========================================================= */
+@layer components {
+  button,
+  a[class*="rounded-2xl"],
+  a[class*="rounded-xl"] {
+    transition:
+      transform 100ms cubic-bezier(0.22, 1, 0.36, 1),
+      box-shadow 120ms cubic-bezier(0.22, 1, 0.36, 1),
+      filter 140ms ease,
+      background-color 140ms ease,
+      border-color 140ms ease;
+  }
+
+  /* Solid action buttons: keep original colors, subtle satin sheen & soft 1px elevation */
+  :is(button, a)[class*="bg-[#02AAFE]"]:not([class*="bg-[#02AAFE]/"]),
+  :is(button, a)[class*="bg-[#02aafe]"]:not([class*="bg-[#02aafe]/"]),
+  :is(button, a)[class*="bg-[#22C55E]"]:not([class*="bg-[#22C55E]/"]),
+  :is(button, a)[class*="bg-[#16A34A]"]:not([class*="bg-[#16A34A]/"]),
+  :is(button, a)[class*="bg-amber-500"]:not([class*="bg-amber-500/"]),
+  :is(button, a)[class*="bg-[#33CCFF]"]:not([class*="bg-[#33CCFF]/"]),
+  :is(button, a)[class*="bg-red-500"]:not([class*="bg-red-500/"]),
+  :is(button, a)[class*="bg-red-600"]:not([class*="bg-red-600/"]) {
+    background-image: linear-gradient(
+      180deg,
+      rgba(255, 255, 255, 0.1) 0%,
+      rgba(255, 255, 255, 0) 55%,
+      rgba(0, 0, 0, 0.06) 100%
+    );
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.2),
+      0 1px 2px rgba(15, 23, 42, 0.18);
+  }
+  .dark :is(button, a)[class*="bg-[#02AAFE]"]:not([class*="bg-[#02AAFE]/"]),
+  .dark :is(button, a)[class*="bg-[#02aafe]"]:not([class*="bg-[#02aafe]/"]),
+  .dark :is(button, a)[class*="bg-[#22C55E]"]:not([class*="bg-[#22C55E]/"]),
+  .dark :is(button, a)[class*="bg-[#16A34A]"]:not([class*="bg-[#16A34A]/"]),
+  .dark :is(button, a)[class*="bg-amber-500"]:not([class*="bg-amber-500/"]),
+  .dark :is(button, a)[class*="bg-[#33CCFF]"]:not([class*="bg-[#33CCFF]/"]),
+  .dark :is(button, a)[class*="bg-red-500"]:not([class*="bg-red-500/"]),
+  .dark :is(button, a)[class*="bg-red-600"]:not([class*="bg-red-600/"]) {
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.14),
+      0 1px 2px rgba(0, 0, 0, 0.35);
+  }
+  :is(button, a)[class*="bg-[#02AAFE]"]:not([class*="bg-[#02AAFE]/"]):not(:disabled):hover,
+  :is(button, a)[class*="bg-[#02aafe]"]:not([class*="bg-[#02aafe]/"]):not(:disabled):hover,
+  :is(button, a)[class*="bg-[#22C55E]"]:not([class*="bg-[#22C55E]/"]):not(:disabled):hover,
+  :is(button, a)[class*="bg-[#16A34A]"]:not([class*="bg-[#16A34A]/"]):not(:disabled):hover,
+  :is(button, a)[class*="bg-amber-500"]:not([class*="bg-amber-500/"]):not(:disabled):hover,
+  :is(button, a)[class*="bg-[#33CCFF]"]:not([class*="bg-[#33CCFF]/"]):not(:disabled):hover,
+  :is(button, a)[class*="bg-red-500"]:not([class*="bg-red-500/"]):not(:disabled):hover,
+  :is(button, a)[class*="bg-red-600"]:not([class*="bg-red-600/"]):not(:disabled):hover {
+    filter: brightness(0.96);
+  }
+  :is(button, a)[class*="bg-[#02AAFE]"]:not([class*="bg-[#02AAFE]/"]):not(:disabled):active,
+  :is(button, a)[class*="bg-[#02aafe]"]:not([class*="bg-[#02aafe]/"]):not(:disabled):active,
+  :is(button, a)[class*="bg-[#22C55E]"]:not([class*="bg-[#22C55E]/"]):not(:disabled):active,
+  :is(button, a)[class*="bg-[#16A34A]"]:not([class*="bg-[#16A34A]/"]):not(:disabled):active,
+  :is(button, a)[class*="bg-amber-500"]:not([class*="bg-amber-500/"]):not(:disabled):active,
+  :is(button, a)[class*="bg-[#33CCFF]"]:not([class*="bg-[#33CCFF]/"]):not(:disabled):active,
+  :is(button, a)[class*="bg-red-500"]:not([class*="bg-red-500/"]):not(:disabled):active,
+  :is(button, a)[class*="bg-red-600"]:not([class*="bg-red-600/"]):not(:disabled):active {
+    transform: translateY(1px);
+    box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.22);
+  }
+
+  /* White buttons (e.g. Google login) */
+  button.bg-white {
+    border: 1px solid rgba(15, 23, 42, 0.14);
+    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.08);
+  }
+  button.bg-white:not(:disabled):hover {
+    filter: brightness(0.97);
+  }
+  button.bg-white:not(:disabled):active {
+    transform: translateY(1px);
+    box-shadow: inset 0 1px 2px rgba(15, 23, 42, 0.1);
+  }
+
+  /* Secondary / Tinted buttons: preserve subtle original color tint */
+  :is(button, a):is(
+    [class*="bg-slate-500/10"],
+    [class*="bg-slate-500/15"],
+    [class*="bg-[#02AAFE]/15"],
+    [class*="bg-[#02AAFE]/20"],
+    [class*="bg-[#22C55E]/15"],
+    [class*="bg-[#22C55E]/20"],
+    [class*="bg-red-500/10"],
+    [class*="bg-red-500/15"]
+  ):not([class*="rounded-t-"]):not([class*="w-full text-left"]),
+  button.app-surface:not([class*="w-full text-left"]),
+  label[class*="cursor-pointer"][class*="rounded-2xl"] {
+    border: 1px solid rgba(15, 23, 42, 0.1);
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.4),
+      0 1px 2px rgba(15, 23, 42, 0.05);
+  }
+  .dark :is(button, a):is(
+    [class*="bg-slate-500/10"],
+    [class*="bg-slate-500/15"],
+    [class*="bg-[#02AAFE]/15"],
+    [class*="bg-[#02AAFE]/20"],
+    [class*="bg-[#22C55E]/15"],
+    [class*="bg-[#22C55E]/20"],
+    [class*="bg-red-500/10"],
+    [class*="bg-red-500/15"]
+  ):not([class*="rounded-t-"]):not([class*="w-full text-left"]),
+  .dark button.app-surface:not([class*="w-full text-left"]),
+  .dark label[class*="cursor-pointer"][class*="rounded-2xl"] {
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.06),
+      0 1px 2px rgba(0, 0, 0, 0.28);
+  }
+  :is(button, a):is(
+    [class*="bg-slate-500/10"],
+    [class*="bg-slate-500/15"],
+    [class*="bg-[#02AAFE]/15"],
+    [class*="bg-[#02AAFE]/20"],
+    [class*="bg-[#22C55E]/15"],
+    [class*="bg-[#22C55E]/20"],
+    [class*="bg-red-500/10"],
+    [class*="bg-red-500/15"]
+  ):not([class*="rounded-t-"]):not([class*="w-full text-left"]):not(:disabled):active,
+  button.app-surface:not([class*="w-full text-left"]):not(:disabled):active,
+  label[class*="cursor-pointer"][class*="rounded-2xl"]:active {
+    transform: translateY(1px);
+    box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.14);
+  }
+
+  /* Disabled buttons stay calm & flat */
+  button:disabled {
+    cursor: not-allowed;
+    transform: none !important;
+    box-shadow: none !important;
+  }
+
+  /* Subtle click feedback for mobile bottom bar icons */
+  nav[aria-label="Navegação inferior"] button:active {
+    transform: scale(0.95);
+  }
+}
+
+/* Unlayered so semi-transparent button backgrounds cleanly override Tailwind @layer utilities */
+:is(button, a)[class*="bg-[#02AAFE]"]:not([class*="bg-[#02AAFE]/"]),
+:is(button, a)[class*="bg-[#02aafe]"]:not([class*="bg-[#02aafe]/"]),
+:is(button, a)[class*="bg-[#22C55E]"]:not([class*="bg-[#22C55E]/"]),
+:is(button, a)[class*="bg-[#16A34A]"]:not([class*="bg-[#16A34A]/"]),
+:is(button, a)[class*="bg-amber-500"]:not([class*="bg-amber-500/"]),
+:is(button, a)[class*="bg-[#33CCFF]"]:not([class*="bg-[#33CCFF]/"]),
+:is(button, a)[class*="bg-red-500"]:not([class*="bg-red-500/"]),
+:is(button, a)[class*="bg-red-600"]:not([class*="bg-red-600/"]),
+button.bg-white,
+button.app-surface:not([class*="w-full text-left"]) {
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+}
+
+:is(button, a)[class*="bg-[#02AAFE]"]:not([class*="bg-[#02AAFE]/"]),
+:is(button, a)[class*="bg-[#02aafe]"]:not([class*="bg-[#02aafe]/"]) {
+  background-color: rgba(2, 170, 254, 0.78);
+}
+:is(button, a)[class*="bg-[#02AAFE]"]:not([class*="bg-[#02AAFE]/"]):not(:disabled):hover,
+:is(button, a)[class*="bg-[#02aafe]"]:not([class*="bg-[#02aafe]/"]):not(:disabled):hover {
+  background-color: rgba(2, 170, 254, 0.88);
+}
+
+:is(button, a)[class*="bg-[#22C55E]"]:not([class*="bg-[#22C55E]/"]) {
+  background-color: rgba(34, 197, 94, 0.78);
+}
+:is(button, a)[class*="bg-[#22C55E]"]:not([class*="bg-[#22C55E]/"]):not(:disabled):hover {
+  background-color: rgba(34, 197, 94, 0.88);
+}
+
+:is(button, a)[class*="bg-[#16A34A]"]:not([class*="bg-[#16A34A]/"]) {
+  background-color: rgba(22, 163, 74, 0.78);
+}
+:is(button, a)[class*="bg-[#16A34A]"]:not([class*="bg-[#16A34A]/"]):not(:disabled):hover {
+  background-color: rgba(22, 163, 74, 0.88);
+}
+
+:is(button, a)[class*="bg-amber-500"]:not([class*="bg-amber-500/"]) {
+  background-color: rgba(245, 158, 11, 0.78);
+}
+:is(button, a)[class*="bg-amber-500"]:not([class*="bg-amber-500/"]):not(:disabled):hover {
+  background-color: rgba(245, 158, 11, 0.88);
+}
+
+:is(button, a)[class*="bg-[#33CCFF]"]:not([class*="bg-[#33CCFF]/"]) {
+  background-color: rgba(51, 204, 255, 0.78);
+}
+:is(button, a)[class*="bg-[#33CCFF]"]:not([class*="bg-[#33CCFF]/"]):not(:disabled):hover {
+  background-color: rgba(51, 204, 255, 0.88);
+}
+
+:is(button, a)[class*="bg-red-500"]:not([class*="bg-red-500/"]) {
+  background-color: rgba(239, 68, 68, 0.78);
+}
+:is(button, a)[class*="bg-red-500"]:not([class*="bg-red-500/"]):not(:disabled):hover {
+  background-color: rgba(239, 68, 68, 0.88);
+}
+
+:is(button, a)[class*="bg-red-600"]:not([class*="bg-red-600/"]) {
+  background-color: rgba(220, 38, 38, 0.78);
+}
+:is(button, a)[class*="bg-red-600"]:not([class*="bg-red-600/"]):not(:disabled):hover {
+  background-color: rgba(220, 38, 38, 0.88);
+}
+
+button.bg-white {
+  background-color: rgba(255, 255, 255, 0.82);
+}
+button.bg-white:not(:disabled):hover {
+  background-color: rgba(255, 255, 255, 0.92);
+}
+
+button.app-surface:not([class*="w-full text-left"]) {
+  background-color: color-mix(in srgb, var(--bg-surface) 74%, transparent);
+}
+button.app-surface:not([class*="w-full text-left"]):not(:disabled):hover {
+  background-color: color-mix(in srgb, var(--bg-surface-hover) 84%, transparent);
+}

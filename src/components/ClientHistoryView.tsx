@@ -151,7 +151,11 @@ export function ClientHistoryView({
                         }
                       >
                         · Sinal ({apt.depositPercent || 0}%): {formatCurrency(apt.depositAmount)}
-                        {apt.depositPaid ? ' (pago)' : ''}
+                        {apt.depositPaid
+                          ? ' (pago)'
+                          : apt.status === 'agendado' || apt.status === 'concluido'
+                          ? ' (em aberto)'
+                          : ''}
                       </span>
                     ) : null}
                   </div>

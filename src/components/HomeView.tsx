@@ -269,6 +269,14 @@ export function HomeView({
           </div>
         </div>
 
+        {activeServices.length === 0 ? (
+          <div className="app-surface rounded-3xl p-8 text-center space-y-2">
+            <p className="text-base font-bold text-body">Nenhum serviço cadastrado ainda</p>
+            <p className="text-sm text-subtle">
+              Assim que os serviços forem adicionados no painel, eles aparecerão aqui automaticamente.
+            </p>
+          </div>
+        ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           {activeServices.map((srv) => (
             <div
@@ -308,6 +316,7 @@ export function HomeView({
             </div>
           ))}
         </div>
+        )}
       </section>
 
       {/* Calendário Mensal de Disponibilidade na Tela Inicial */}

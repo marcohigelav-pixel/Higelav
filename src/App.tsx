@@ -286,6 +286,14 @@ export default function App() {
         ]);
         if (!active) return;
         publicLoadedRef.current = true;
+        const isProfileComplete = (c: ClientRecord | null) =>
+          Boolean(
+            c &&
+              c.name.trim().length >= 2 &&
+              c.phone.replace(/\D/g, '').length >= 10 &&
+              c.birthDate?.trim().length >= 8
+          );
+
         if (!priv.client) {
           const draft = pendingSignupProfileRef.current;
           if (draft && draft.firstName && draft.phone && draft.birthDate) {
@@ -334,6 +342,15 @@ export default function App() {
             });
             setAuthOpen(true);
           }
+        } else if (!isProfileComplete(priv.client)) {
+          pendingSignupProfileRef.current = null;
+          setCurrentClient(priv.client);
+          setNeedsClientProfile({
+            uid: user.uid,
+            email: user.email || '',
+            displayName: priv.client.name || user.displayName || '',
+          });
+          setAuthOpen(true);
         } else {
           pendingSignupProfileRef.current = null;
           setNeedsClientProfile(null);
@@ -385,8 +402,25 @@ export default function App() {
       setAuthOpen(true);
       return;
     }
-    if (role === 'client' && needsClientProfile) {
+    const clientIncomplete =
+      role === 'client' &&
+      (!currentClient ||
+        currentClient.name.trim().length < 2 ||
+        currentClient.phone.replace(/\D/g, '').length < 10 ||
+        !currentClient.birthDate?.trim());
+
+    if (role === 'client' && (needsClientProfile || clientIncomplete)) {
       pendingBookingRef.current = true;
+      setAuthReason(
+        'Complete seus dados (nome, telefone e nascimento) para poder agendar um serviço.'
+      );
+      if (!needsClientProfile && authUser) {
+        setNeedsClientProfile({
+          uid: authUser.uid,
+          email: authUser.email || '',
+          displayName: currentClient?.name || authUser.displayName || '',
+        });
+      }
       setAuthOpen(true);
       return;
     }
@@ -422,7 +456,11 @@ export default function App() {
     uid: string,
     email: string
   ) => {
-    await createClientWithPhoneGuard(client, uid, email);
+    if (currentClient && currentClient.id === uid) {
+      await updateClientDoc(client);
+    } else {
+      await createClientWithPhoneGuard(client, uid, email);
+    }
     setCurrentClient(client);
     setNeedsClientProfile(null);
     setState((prev) => ({ ...prev, clients: [client] }));
@@ -588,6 +626,18 @@ export default function App() {
       notify('Serviço excluído.');
     } catch (err) {
       notify(formatUserFriendlyError(err, 'Erro ao excluir serviço.'), 'err');
+    }
+  };
+
+  const handleClearAllServices = async () => {
+    if (role !== 'admin') return;
+    try {
+      const ids = state.services.map((s) => s.id);
+      await Promise.all(ids.map((id) => deleteServiceDoc(id)));
+      setState((prev) => ({ ...prev, services: [] }));
+      notify('Todos os serviços foram removidos.');
+    } catch (err) {
+      notify(formatUserFriendlyError(err, 'Erro ao limpar serviços.'), 'err');
     }
   };
 
@@ -864,6 +914,7 @@ export default function App() {
                 services={state.services}
                 onSaveService={handleSaveService}
                 onDeleteService={handleDeleteService}
+                onClearAllServices={handleClearAllServices}
               />
             )}
 

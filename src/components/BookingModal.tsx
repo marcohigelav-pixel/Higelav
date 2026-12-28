@@ -686,43 +686,60 @@ export function BookingModal({
             </div>
 
             <div className="space-y-2">
-              {activeServices.map((srv) => {
-                const checked = selectedServiceIds.includes(srv.id);
-                return (
-                  <button
-                    key={srv.id}
-                    type="button"
-                    onClick={() => toggleService(srv.id)}
-                    className={`w-full text-left p-3.5 rounded-2xl border transition-all flex items-start gap-3 ${
-                      checked
-                        ? 'border-[#02AAFE] bg-[#02AAFE]/10'
-                        : 'app-border hover:bg-slate-500/10'
-                    }`}
+              {activeServices.length === 0 ? (
+                <div className="p-4 rounded-2xl bg-slate-500/5 border app-border text-center space-y-3">
+                  <p className="text-xs sm:text-sm text-subtle leading-relaxed">
+                    Nenhum serviço disponível no momento. Fale conosco pelo WhatsApp para solicitar um orçamento.
+                  </p>
+                  <a
+                    href={helpWhatsappUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="min-h-[42px] px-4 rounded-xl bg-[#22C55E] hover:bg-[#16A34A] text-white text-xs font-bold inline-flex items-center justify-center gap-1.5"
                   >
-                    <span
-                      className={`w-6 h-6 rounded-lg flex items-center justify-center shrink-0 mt-0.5 transition-colors ${
+                    <MessageCircle className="w-4 h-4" />
+                    Falar no WhatsApp
+                  </a>
+                </div>
+              ) : (
+                activeServices.map((srv) => {
+                  const checked = selectedServiceIds.includes(srv.id);
+                  return (
+                    <button
+                      key={srv.id}
+                      type="button"
+                      onClick={() => toggleService(srv.id)}
+                      className={`w-full text-left p-3.5 rounded-2xl border transition-all flex items-start gap-3 ${
                         checked
-                          ? 'bg-[#02AAFE] text-white'
-                          : 'border app-border bg-transparent'
+                          ? 'border-[#02AAFE] bg-[#02AAFE]/10'
+                          : 'app-border hover:bg-slate-500/10'
                       }`}
                     >
-                      {checked && <Check className="w-4 h-4" />}
-                    </span>
-                    <div className="flex-1 min-w-0">
-                      <div className="flex flex-wrap items-baseline justify-between gap-2">
-                        <span className="text-sm font-bold text-body">{srv.name}</span>
-                        <span className="text-sm font-bold title-cyan tabular whitespace-nowrap">
-                          {formatCurrency(srv.cashPrice)}
-                        </span>
+                      <span
+                        className={`w-6 h-6 rounded-lg flex items-center justify-center shrink-0 mt-0.5 transition-colors ${
+                          checked
+                            ? 'bg-[#02AAFE] text-white'
+                            : 'border app-border bg-transparent'
+                        }`}
+                      >
+                        {checked && <Check className="w-4 h-4" />}
+                      </span>
+                      <div className="flex-1 min-w-0">
+                        <div className="flex flex-wrap items-baseline justify-between gap-2">
+                          <span className="text-sm font-bold text-body">{srv.name}</span>
+                          <span className="text-sm font-bold title-cyan tabular whitespace-nowrap">
+                            {formatCurrency(srv.cashPrice)}
+                          </span>
+                        </div>
+                        <p className="text-xs text-subtle mt-0.5 line-clamp-2">{srv.description}</p>
+                        <p className="text-xs text-quiet mt-1 tabular">
+                          {formatDuration(srv.durationMinutes)} · Parcelado: {formatCurrency(srv.installmentPrice)}
+                        </p>
                       </div>
-                      <p className="text-xs text-subtle mt-0.5 line-clamp-2">{srv.description}</p>
-                      <p className="text-xs text-quiet mt-1 tabular">
-                        {formatDuration(srv.durationMinutes)} · Parcelado: {formatCurrency(srv.installmentPrice)}
-                      </p>
-                    </div>
-                  </button>
-                );
-              })}
+                    </button>
+                  );
+                })
+              )}
             </div>
           </section>
 
@@ -1120,7 +1137,7 @@ export function BookingModal({
             {depositActive && finalTotal > 0 && (
               <div className="p-4 rounded-2xl bg-amber-500/10 border border-amber-500/35 flex items-start gap-3">
                 <QrCode className="w-5 h-5 text-amber-400 shrink-0 mt-0.5" />
-                <div className="space-y-1 text-xs">
+                <div className="space-y-2 text-xs">
                   <div className="font-bold text-amber-300">
                     Sinal antecipado via Pix ({depositPercent}%):{' '}
                     <span className="tabular">{formatCurrency(depositAmount)}</span>
@@ -1131,6 +1148,18 @@ export function BookingModal({
                       {formatCurrency(Math.max(0, finalTotal - depositAmount))}
                     </strong>.
                   </p>
+                  <a
+                    href={buildWhatsAppUrl(
+                      companyProfile.whatsapp,
+                      `Olá ${companyProfile.ownerName}! Gostaria de conversar sobre o valor e a forma de pagamento do agendamento na ${companyProfile.companyName} (${selectedServices.map((s) => s.name).join(' + ')} · ${formatDateBR(date)} · Total ${formatCurrency(finalTotal)} · Sinal ${formatCurrency(depositAmount)}).`
+                    )}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1.5 font-bold title-cyan hover:underline"
+                  >
+                    <MessageCircle className="w-3.5 h-3.5" />
+                    Converse conosco para negociar valor ou pagamento
+                  </a>
                 </div>
               </div>
             )}

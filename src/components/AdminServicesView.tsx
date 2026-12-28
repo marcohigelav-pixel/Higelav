@@ -8,12 +8,14 @@ interface AdminServicesViewProps {
   services: ServiceItem[];
   onSaveService: (service: ServiceItem) => void | Promise<void>;
   onDeleteService: (id: string) => void | Promise<void>;
+  onClearAllServices?: () => void | Promise<void>;
 }
 
 export function AdminServicesView({
   services,
   onSaveService,
   onDeleteService,
+  onClearAllServices,
 }: AdminServicesViewProps) {
   const [modalOpen, setModalOpen] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -27,6 +29,8 @@ export function AdminServicesView({
   const [saving, setSaving] = useState(false);
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
+  const [confirmClearAll, setConfirmClearAll] = useState(false);
+  const [clearingAll, setClearingAll] = useState(false);
 
   const openNew = () => {
     setEditingId(null);
@@ -127,14 +131,56 @@ export function AdminServicesView({
             Adicione, edite ou exclua serviços (sem nomes duplicados)
           </p>
         </div>
-        <button
-          type="button"
-          onClick={openNew}
-          className="min-h-[46px] px-5 rounded-2xl bg-[#02AAFE] hover:bg-[#0296e0] text-white font-bold text-sm flex items-center justify-center gap-2 whitespace-nowrap"
-        >
-          <Plus className="w-4 h-4" />
-          Novo Serviço
-        </button>
+        <div className="flex flex-wrap items-center gap-2.5">
+          {onClearAllServices && services.length > 0 && (
+            confirmClearAll ? (
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  disabled={clearingAll}
+                  onClick={async () => {
+                    setClearingAll(true);
+                    try {
+                      await onClearAllServices();
+                      setConfirmClearAll(false);
+                    } finally {
+                      setClearingAll(false);
+                    }
+                  }}
+                  className="min-h-[46px] px-4 rounded-2xl bg-red-500 hover:bg-red-600 text-white font-bold text-xs flex items-center gap-1.5 disabled:opacity-60"
+                >
+                  {clearingAll && <Loader2 className="w-4 h-4 animate-spin" />}
+                  Confirmar limpeza ({services.length})
+                </button>
+                <button
+                  type="button"
+                  disabled={clearingAll}
+                  onClick={() => setConfirmClearAll(false)}
+                  className="min-h-[46px] px-4 rounded-2xl bg-slate-500/15 text-body font-bold text-xs"
+                >
+                  Cancelar
+                </button>
+              </div>
+            ) : (
+              <button
+                type="button"
+                onClick={() => setConfirmClearAll(true)}
+                className="min-h-[46px] px-4 rounded-2xl bg-red-500/10 hover:bg-red-500/20 text-red-400 font-bold text-sm flex items-center justify-center gap-2 whitespace-nowrap"
+              >
+                <Trash2 className="w-4 h-4" />
+                Limpar todos
+              </button>
+            )
+          )}
+          <button
+            type="button"
+            onClick={openNew}
+            className="min-h-[46px] px-5 rounded-2xl bg-[#02AAFE] hover:bg-[#0296e0] text-white font-bold text-sm flex items-center justify-center gap-2 whitespace-nowrap"
+          >
+            <Plus className="w-4 h-4" />
+            Novo Serviço
+          </button>
+        </div>
       </div>
 
       {services.length === 0 ? (

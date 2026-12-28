@@ -340,7 +340,11 @@ export function AgendaView({
                             >
                               <QrCode className="w-3 h-3" />
                               Sinal {apt.depositPercent || 0}%: {formatCurrency(apt.depositAmount)}
-                              {apt.depositPaid ? ' (pago)' : ''}
+                              {apt.depositPaid
+                                ? ' (pago)'
+                                : apt.status === 'agendado' || apt.status === 'concluido'
+                                ? ' (em aberto)'
+                                : ''}
                             </span>
                           ) : null}
                           {isOvertime && apt.status !== 'cancelado' && (
@@ -434,15 +438,27 @@ export function AgendaView({
                         </button>
                       )}
 
-                      {apt.status === 'aguardando_sinal' && onConfirmDeposit && (
-                        <button
-                          type="button"
-                          onClick={() => onConfirmDeposit(apt.id)}
-                          className="min-h-[42px] px-3.5 rounded-2xl bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-bold flex items-center gap-1.5 transition-colors"
-                        >
-                          <CheckCircle2 className="w-4 h-4" />
-                          Confirmar sinal pago
-                        </button>
+                      {apt.status === 'aguardando_sinal' && (
+                        <>
+                          {onConfirmDeposit && (
+                            <button
+                              type="button"
+                              onClick={() => onConfirmDeposit(apt.id)}
+                              className="min-h-[42px] px-3.5 rounded-2xl bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-bold flex items-center gap-1.5 transition-colors"
+                            >
+                              <CheckCircle2 className="w-4 h-4" />
+                              Confirmar sinal pago
+                            </button>
+                          )}
+                          <button
+                            type="button"
+                            onClick={() => onUpdateStatus(apt.id, 'agendado')}
+                            className="min-h-[42px] px-3.5 rounded-2xl bg-[#02AAFE]/20 hover:bg-[#02AAFE]/30 title-cyan text-xs font-bold flex items-center gap-1.5 transition-colors"
+                          >
+                            <CheckCheck className="w-4 h-4" />
+                            Aceitar sem sinal
+                          </button>
+                        </>
                       )}
 
                       {apt.status === 'agendado' && (

@@ -160,6 +160,25 @@ export function PixDepositModal({
     }
   };
 
+  const negotiateMessage = [
+    `Olá ${profile.ownerName}! Gostaria de conversar sobre o valor e a forma de pagamento do meu pré-agendamento na ${profile.companyName}:`,
+    '',
+    `*Cliente:* ${appointment.clientName}`,
+    `*Telefone:* ${formatPhoneDisplay(appointment.clientPhone)}`,
+    `*Serviço(s):* ${servicesLabel}`,
+    `*Data:* ${formatDateBR(appointment.date)}`,
+    `*Horário:* ${appointment.startTime} às ${appointment.endTime}`,
+    appointment.serviceAddress ? `*Endereço:* ${appointment.serviceAddress}` : '',
+    `*Valor total:* ${formatCurrency(appointment.totalAmount)}`,
+    depositAmount > 0 ? `*Sinal (${depositPercent}%):* ${formatCurrency(depositAmount)}` : '',
+    '',
+    'Podemos negociar as condições de pagamento?',
+  ]
+    .filter(Boolean)
+    .join('\n');
+
+  const negotiateWhatsappUrl = buildWhatsAppUrl(profile.whatsapp, negotiateMessage);
+
   return (
     <div
       className="fixed inset-0 z-[70] flex items-end sm:items-center justify-center bg-black/80 backdrop-blur-sm p-0 sm:p-4"
@@ -186,7 +205,7 @@ export function PixDepositModal({
               </div>
               <p className="text-xs text-subtle mt-1">
                 {needsDeposit
-                  ? 'Seu horário já está pré-reservado. Pague o sinal e envie o comprovante no WhatsApp.'
+                  ? 'Seu horário já está pré-reservado. Pague o sinal e envie o comprovante ou converse conosco para negociar.'
                   : 'Avise a equipe pelo WhatsApp para agilizar seu atendimento.'}
               </p>
             </div>
@@ -317,7 +336,7 @@ export function PixDepositModal({
               <div className="flex items-start gap-2 text-[11px] text-subtle leading-relaxed">
                 <ShieldCheck className="w-4 h-4 subtitle-green shrink-0 mt-0.5" />
                 <span>
-                  100% seguro e direto para a conta da {profile.companyName}, sem taxas de intermediários. Após conferir o Pix, o administrador confirma seu agendamento.
+                  100% seguro e direto para a conta da {profile.companyName}, sem taxas de intermediários. Após conferir o Pix (ou combinar pelo WhatsApp), o administrador confirma seu agendamento.
                 </span>
               </div>
             </>
@@ -337,6 +356,17 @@ export function PixDepositModal({
               ? 'Enviar comprovante no WhatsApp'
               : `Avisar no WhatsApp da ${profile.companyName}`}
           </a>
+          {needsDeposit && (
+            <a
+              href={negotiateWhatsappUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="w-full min-h-[46px] px-4 rounded-2xl bg-[#02AAFE]/15 hover:bg-[#02AAFE]/25 border border-[#02AAFE]/35 title-cyan font-bold text-sm flex items-center justify-center gap-2 transition-colors"
+            >
+              <MessageCircle className="w-4 h-4" />
+              Converse conosco (negociar valor/pagamento)
+            </a>
+          )}
           <button
             type="button"
             onClick={onClose}

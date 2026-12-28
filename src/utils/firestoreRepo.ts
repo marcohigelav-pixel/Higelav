@@ -229,7 +229,7 @@ export async function fetchPublicAppData(options?: {
       });
 
   const services: ServiceItem[] = servicesSnap.empty
-    ? defaults.services
+    ? []
     : servicesSnap.docs.map((d) => {
         const s = d.data();
         return {
@@ -365,18 +365,6 @@ export async function seedInitialCatalogIfEmpty(): Promise<void> {
       date: b.date,
       pinned: Boolean(b.pinned),
       createdAt: serverTimestamp(),
-    });
-  }
-  for (const s of defaults.services.slice(0, 4)) {
-    batch.set(doc(db, 'services', s.id), {
-      name: s.name,
-      normalizedName: normalizeText(s.name),
-      cashPrice: s.cashPrice,
-      installmentPrice: s.installmentPrice,
-      durationMinutes: s.durationMinutes,
-      description: s.description,
-      active: s.active,
-      updatedAt: serverTimestamp(),
     });
   }
   for (const pm of defaults.paymentMethods.slice(0, 4)) {
